@@ -67,7 +67,19 @@ export async function createCrop(_prev: ActionState, formData: FormData): Promis
     },
   });
 
+  // "Start new season": the earlier cycle in this bed ends.
+  const previousCropId = String(formData.get("previousCropId") ?? "");
+  if (previousCropId && formData.get("completePrevious") === "on") {
+    await prisma.crop.updateMany({
+      where: { id: previousCropId, status: { in: ["GROWING", "HARVESTING"] } },
+      data: { status: "COMPLETED" },
+    });
+    await clearPendingHarvests(previousCropId);
+    revalidatePath(`/crops/${previousCropId}`);
+  }
+
   revalidatePath("/crops");
+  revalidatePath("/harvests");
   redirect(`/crops/${crop.id}`);
 }
 

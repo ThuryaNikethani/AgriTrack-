@@ -13,32 +13,47 @@ import { DEFAULT_SEASON_DAYS, VEGETABLES, findVegetable, vegetableLabel } from "
 
 const statuses = ["GROWING", "HARVESTING", "COMPLETED", "FAILED"] as const;
 
-export function CropForm({ crop }: { crop?: Crop }) {
+/** Pre-filled values for a new season that follows an earlier crop cycle. */
+export type NewSeasonTemplate = {
+  previousCropId: string;
+  previousLabel: string;
+  values: Partial<Crop>;
+};
+
+export function CropForm({ crop, template }: { crop?: Crop; template?: NewSeasonTemplate }) {
   const [state, formAction] = useActionState(crop ? updateCrop : createCrop, initialActionState);
   const formRef = useRef<HTMLFormElement>(null);
   const e = state.errors ?? {};
-  const [repeated, setRepeated] = useState(crop ? crop.harvestIntervalDays != null : false);
-  const [modeTouched, setModeTouched] = useState(Boolean(crop));
+  const d: Partial<Crop> | undefined = crop ?? template?.values;
+  const [repeated, setRepeated] = useState(d?.harvestIntervalDays != null);
+  const [modeTouched, setModeTouched] = useState(Boolean(crop || template));
   const [plan, setPlan] = useState<string | null>(null);
 
   const field = (n: string) => formRef.current?.elements.namedItem(n) as HTMLInputElement | null;
 
-  /** Fills empty fields from the vegetable catalogue (scientific name, dates, harvest type). */
+  // Vegetable the catalogue values were last taken from. For a new crop, choosing a
+  // different vegetable (e.g. rotating a bed) replaces those values.
+  const filledFrom = useRef(findVegetable(d?.name)?.name);
+
+  /** Fills fields from the vegetable catalogue (scientific name, dates, harvest type). */
   function autofill(keepMode = false) {
     const veg = findVegetable(field("name")?.value);
     if (!veg) return;
-    const sci = field("scientificName");
-    if (sci && !sci.value) sci.value = veg.scientificName;
+    const switched = !crop && filledFrom.current !== veg.name;
+    filledFrom.current = veg.name;
+    const fill = (name: string, value: string | undefined) => {
+      const input = field(name);
+      if (input && value !== undefined && (switched || !input.value)) input.value = value;
+    };
     const planted = field("plantedDate")?.value;
-    const expected = field("expectedHarvestDate");
-    if (planted && expected && !expected.value) {
-      expected.value = toDateInput(addDays(new Date(planted), veg.daysToHarvest));
+    fill("scientificName", veg.scientificName);
+    if (planted) fill("expectedHarvestDate", toDateInput(addDays(new Date(planted), veg.daysToHarvest)));
+    if (veg.repeatEveryDays) fill("harvestIntervalDays", String(veg.repeatEveryDays));
+    if (planted) {
+      const end = field("seasonEndDate");
+      if (end && !end.value) end.value = toDateInput(addDays(new Date(planted), DEFAULT_SEASON_DAYS));
     }
-    if (!modeTouched && !keepMode) setRepeated(Boolean(veg.repeatEveryDays));
-    const every = field("harvestIntervalDays");
-    if (every && !every.value && veg.repeatEveryDays) every.value = String(veg.repeatEveryDays);
-    const end = field("seasonEndDate");
-    if (planted && end && !end.value) end.value = toDateInput(addDays(new Date(planted), DEFAULT_SEASON_DAYS));
+    if ((switched || !modeTouched) && !keepMode) setRepeated(Boolean(veg.repeatEveryDays));
     updatePlan();
   }
 
@@ -62,6 +77,19 @@ export function CropForm({ crop }: { crop?: Crop }) {
   return (
     <form ref={formRef} action={formAction} onChange={updatePlan} className="grid gap-4 sm:grid-cols-2">
       {crop && <input type="hidden" name="id" value={crop.id} />}
+      {template && (
+        <div className="rounded-2xl border border-gold-300 bg-gold-50 p-4 text-sm sm:col-span-2">
+          <input type="hidden" name="previousCropId" value={template.previousCropId} />
+          <p className="font-semibold text-green-900">New season after {template.previousLabel}</p>
+          <p className="mt-1 text-gray-600">
+            Details are copied from the last cycle. Change the vegetable if you are rotating crops in this bed.
+          </p>
+          <label className="mt-3 flex items-center gap-2 font-medium text-gray-800">
+            <input type="checkbox" name="completePrevious" value="on" defaultChecked className="h-4 w-4 accent-green-700" />
+            Mark {template.previousLabel} as completed
+          </label>
+        </div>
+      )}
       <div className="sm:col-span-2">
         <FormMessage state={state} />
       </div>
@@ -70,7 +98,7 @@ export function CropForm({ crop }: { crop?: Crop }) {
           id="name"
           name="name"
           list="vegetable-list"
-          defaultValue={crop?.name}
+          defaultValue={d?.name}
           placeholder="Choose or type, e.g. Tomato"
           onChange={() => autofill()}
           onBlur={() => autofill()}
@@ -86,16 +114,16 @@ export function CropForm({ crop }: { crop?: Crop }) {
         <Input
           id="scientificName"
           name="scientificName"
-          defaultValue={crop?.scientificName ?? ""}
+          defaultValue={d?.scientificName ?? ""}
           placeholder="e.g. Solanum lycopersicum"
           className="italic"
         />
       </Field>
       <Field label="Variety" htmlFor="variety" error={e.variety}>
-        <Input id="variety" name="variety" defaultValue={crop?.variety ?? ""} />
+        <Input id="variety" name="variety" defaultValue={d?.variety ?? ""} />
       </Field>
       <Field label="Bed / section" htmlFor="bedLocation" error={e.bedLocation}>
-        <Input id="bedLocation" name="bedLocation" defaultValue={crop?.bedLocation ?? ""} placeholder="e.g. Bed A" />
+        <Input id="bedLocation" name="bedLocation" defaultValue={d?.bedLocation ?? ""} placeholder="e.g. Bed A" />
       </Field>
       <Field label="Status" htmlFor="status" error={e.status}>
         <Select id="status" name="status" defaultValue={crop?.status ?? "GROWING"}>
@@ -111,7 +139,7 @@ export function CropForm({ crop }: { crop?: Crop }) {
           id="plantedDate"
           name="plantedDate"
           type="date"
-          defaultValue={toDateInput(crop?.plantedDate)}
+          defaultValue={toDateInput(d?.plantedDate)}
           onChange={() => autofill()}
           required
         />
@@ -121,12 +149,12 @@ export function CropForm({ crop }: { crop?: Crop }) {
           id="expectedHarvestDate"
           name="expectedHarvestDate"
           type="date"
-          defaultValue={toDateInput(crop?.expectedHarvestDate)}
+          defaultValue={toDateInput(d?.expectedHarvestDate)}
           required
         />
       </Field>
       <Field label="Number of plants" htmlFor="plantedQuantity" error={e.plantedQuantity}>
-        <Input id="plantedQuantity" name="plantedQuantity" type="number" min={1} defaultValue={crop?.plantedQuantity} required />
+        <Input id="plantedQuantity" name="plantedQuantity" type="number" min={1} defaultValue={d?.plantedQuantity} required />
       </Field>
       <Field label="Expected yield for the season (kg)" htmlFor="expectedYieldKg" error={e.expectedYieldKg}>
         <Input
@@ -135,7 +163,7 @@ export function CropForm({ crop }: { crop?: Crop }) {
           type="number"
           step="0.01"
           min={0}
-          defaultValue={crop?.expectedYieldKg}
+          defaultValue={d?.expectedYieldKg}
           required
         />
       </Field>
@@ -179,12 +207,12 @@ export function CropForm({ crop }: { crop?: Crop }) {
               type="number"
               min={1}
               max={365}
-              defaultValue={crop?.harvestIntervalDays ?? ""}
+              defaultValue={d?.harvestIntervalDays ?? ""}
               placeholder="e.g. 21"
             />
           </Field>
           <Field label="Season ends on" htmlFor="seasonEndDate" error={e.seasonEndDate}>
-            <Input id="seasonEndDate" name="seasonEndDate" type="date" defaultValue={toDateInput(crop?.seasonEndDate)} />
+            <Input id="seasonEndDate" name="seasonEndDate" type="date" defaultValue={toDateInput(d?.seasonEndDate)} />
           </Field>
           <p className="text-sm text-gray-600 sm:col-span-2">
             When a harvest is recorded, the next one is scheduled automatically until the season ends.

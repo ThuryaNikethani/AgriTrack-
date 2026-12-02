@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { HandCoins, Pencil, Plus, TrendingUp, Wallet } from "lucide-react";
+import { HandCoins, Pencil, Plus, RotateCcw, TrendingUp, Wallet } from "lucide-react";
 import { CropAvatar, ProgressBar } from "@/components/crop-avatar";
 import { StatCard } from "@/components/stat-card";
 import { HarvestQuantityBadge, HarvestTimingBadge } from "@/components/harvest-badges";
@@ -70,7 +70,11 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
           <>
             <Badge variant={cropStatusVariant[crop.status]} className="bg-white">
               {enumLabel(crop.status)}
-            </Badge>            <Link href={`/crops/${crop.id}/edit`} className={buttonVariants({ variant: "gold" })}>
+            </Badge>
+            <Link href={`/crops/new?from=${crop.id}`} className={buttonVariants({ variant: "gold" })}>
+              <RotateCcw /> Start new season
+            </Link>
+            <Link href={`/crops/${crop.id}/edit`} className={buttonVariants({ variant: "outline" })}>
               <Pencil /> Edit
             </Link>
             <span className="rounded-lg bg-white">
