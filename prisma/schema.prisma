@@ -83,6 +83,8 @@ model Crop {
   expectedHarvestDate DateTime
   plantedQuantity     Int // number of plants / seedlings
   expectedYieldKg     Float // expected total yield for the cycle
+  harvestIntervalDays Int? // null = single harvest; otherwise harvested again every N days
+  seasonEndDate       DateTime? // last day of the cycle (no repeat harvests are scheduled after it)
   status              CropStatus @default(GROWING)
   notes               String?
   createdAt           DateTime   @default(now())

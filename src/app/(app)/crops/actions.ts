@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-import { parseForm, zDate, zOptionalText, zPositive } from "@/lib/forms";
+import { parseForm, zDate, zOptionalDate, zOptionalText, zPositive } from "@/lib/forms";
+import { expectedKgPerHarvest } from "@/lib/harvest";
+import { clearPendingHarvests, scheduleNextHarvest } from "@/lib/harvest-schedule";
 import type { ActionState } from "@/components/form-helpers";
 
 const cropSchema = z
@@ -19,12 +21,32 @@ const cropSchema = z
     plantedQuantity: z.coerce.number().int("Whole number").positive("Must be greater than 0"),
     expectedYieldKg: zPositive,
     status: z.enum(["GROWING", "HARVESTING", "COMPLETED", "FAILED"]).default("GROWING"),
+    harvestMode: z.enum(["SINGLE", "REPEATED"]).default("SINGLE"),
+    harvestIntervalDays: z.coerce.number().int("Whole number").min(1, "At least 1 day").max(365).optional(),
+    seasonEndDate: zOptionalDate,
     notes: zOptionalText,
   })
   .refine((d) => d.expectedHarvestDate >= d.plantedDate, {
     message: "Harvest date must be after the planting date",
     path: ["expectedHarvestDate"],
-  });
+  })
+  .refine((d) => d.harvestMode === "SINGLE" || d.harvestIntervalDays != null, {
+    message: "Enter how often it is harvested",
+    path: ["harvestIntervalDays"],
+  })
+  .refine((d) => d.harvestMode === "SINGLE" || d.seasonEndDate != null, {
+    message: "Enter when the season ends",
+    path: ["seasonEndDate"],
+  })
+  .refine((d) => d.harvestMode === "SINGLE" || !d.seasonEndDate || d.seasonEndDate >= d.expectedHarvestDate, {
+    message: "Season end must be on or after the first harvest",
+    path: ["seasonEndDate"],
+  })
+  .transform(({ harvestMode, harvestIntervalDays, seasonEndDate, ...rest }) => ({
+    ...rest,
+    harvestIntervalDays: harvestMode === "REPEATED" ? harvestIntervalDays! : null,
+    seasonEndDate: harvestMode === "REPEATED" ? seasonEndDate! : null,
+  }));
 
 export async function createCrop(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
@@ -34,11 +56,12 @@ export async function createCrop(_prev: ActionState, formData: FormData): Promis
   const crop = await prisma.crop.create({
     data: {
       ...parsed.data,
-      // First scheduled harvest uses the expected harvest date and yield.
+      // First scheduled harvest uses the expected harvest date. For repeated
+      // harvests the expected yield is shared across the season's harvests.
       harvests: {
         create: {
           scheduledDate: parsed.data.expectedHarvestDate,
-          expectedQuantityKg: parsed.data.expectedYieldKg,
+          expectedQuantityKg: expectedKgPerHarvest(parsed.data),
         },
       },
     },
@@ -55,8 +78,14 @@ export async function updateCrop(_prev: ActionState, formData: FormData): Promis
   if (!parsed.success) return parsed.state;
 
   await prisma.crop.update({ where: { id }, data: parsed.data });
+  if (parsed.data.status === "COMPLETED" || parsed.data.status === "FAILED") {
+    await clearPendingHarvests(id); // the cycle is over - no more harvests to wait for
+  } else {
+    await scheduleNextHarvest(id); // e.g. switched to repeated harvests after the last cut
+  }
 
   revalidatePath("/crops");
+  revalidatePath("/harvests");
   revalidatePath(`/crops/${id}`);
   redirect(`/crops/${id}`);
 }

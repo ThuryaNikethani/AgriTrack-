@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { parseForm, zDate, zOptionalDate, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
+import { scheduleNextHarvest } from "@/lib/harvest-schedule";
 
 function revalidateHarvestPages(cropId: string) {
   revalidatePath("/harvests");
@@ -35,7 +36,10 @@ export async function createHarvest(_prev: ActionState, formData: FormData): Pro
   if (!parsed.success) return parsed.state;
 
   await prisma.harvest.create({ data: parsed.data });
-  if (parsed.data.actualDate) await markCropHarvesting(parsed.data.cropId);
+  if (parsed.data.actualDate) {
+    await markCropHarvesting(parsed.data.cropId);
+    await scheduleNextHarvest(parsed.data.cropId);
+  }
 
   revalidateHarvestPages(parsed.data.cropId);
   redirect("/harvests");
@@ -56,6 +60,7 @@ export async function recordHarvest(_prev: ActionState, formData: FormData): Pro
   const { id, ...data } = parsed.data;
   const harvest = await prisma.harvest.update({ where: { id }, data });
   await markCropHarvesting(harvest.cropId);
+  await scheduleNextHarvest(harvest.cropId); // repeated crops: plan the next cut
 
   revalidateHarvestPages(harvest.cropId);
   redirect("/harvests");

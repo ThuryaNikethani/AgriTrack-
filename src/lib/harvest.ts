@@ -76,3 +76,29 @@ export function needsAttention(h: HarvestLike): boolean {
   const timing = getTiming(h).status;
   return timing === "OVERDUE" || timing === "LATE" || getQuantity(h)?.status === "BELOW";
 }
+
+// Repeated harvests -----------------------------------------------------------
+
+export type HarvestPlan = {
+  expectedHarvestDate: Date;
+  expectedYieldKg: number;
+  harvestIntervalDays: number | null;
+  seasonEndDate: Date | null;
+};
+
+/** How many harvests a crop cycle is expected to give (1 for single-harvest crops). */
+export function plannedHarvestCount(plan: HarvestPlan): number {
+  const { harvestIntervalDays: every, seasonEndDate: end } = plan;
+  if (!every || every <= 0 || !end) return 1;
+  const span = differenceInCalendarDays(end, plan.expectedHarvestDate);
+  return span < 0 ? 1 : Math.floor(span / every) + 1;
+}
+
+/** Expected kg for each harvest: the cycle's expected yield spread across its harvests. */
+export function expectedKgPerHarvest(plan: HarvestPlan): number {
+  return Math.round((plan.expectedYieldKg / plannedHarvestCount(plan)) * 100) / 100;
+}
+
+export function describeHarvestPlan(plan: Pick<HarvestPlan, "harvestIntervalDays">): string {
+  return plan.harvestIntervalDays ? `Repeated · every ${plan.harvestIntervalDays} days` : "Single harvest";
+}

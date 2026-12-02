@@ -77,7 +77,12 @@ export default async function CropsPage({ searchParams }: { searchParams: Promis
                       <p className="truncate text-sm italic text-green-700">{crop.scientificName}</p>
                     )}
                     <p className="truncate text-sm text-gray-500">
-                      {[findVegetable(crop.name)?.localName, crop.variety, crop.bedLocation]
+                      {[
+                        findVegetable(crop.name)?.localName,
+                        crop.variety,
+                        crop.bedLocation,
+                        crop.harvestIntervalDays ? `Every ${crop.harvestIntervalDays}d` : null,
+                      ]
                         .filter(Boolean)
                         .join(" · ") || "Polytunnel"}
                     </p>

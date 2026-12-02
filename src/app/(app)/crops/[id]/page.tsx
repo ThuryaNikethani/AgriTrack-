@@ -4,7 +4,7 @@ import { HandCoins, Pencil, Plus, TrendingUp, Wallet } from "lucide-react";
 import { CropAvatar, ProgressBar } from "@/components/crop-avatar";
 import { StatCard } from "@/components/stat-card";
 import { HarvestQuantityBadge, HarvestTimingBadge } from "@/components/harvest-badges";
-import { harvestRowClass, isCompleted } from "@/lib/harvest";
+import { describeHarvestPlan, harvestRowClass, isCompleted, plannedHarvestCount } from "@/lib/harvest";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,6 +30,7 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
   const [profit] = await getCropProfitability(undefined, crop.id);
 
   const harvested = crop.harvests.reduce((sum, h) => sum + (h.actualQuantityKg ?? 0), 0);
+  const harvestsDone = crop.harvests.filter((h) => h.actualDate != null).length;
 
   const details: [string, React.ReactNode][] = [
     ["Scientific name", crop.scientificName ? <em>{crop.scientificName}</em> : "-"],
@@ -38,6 +39,13 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
     ["Planted", formatDate(crop.plantedDate)],
     ["Expected harvest", formatDate(crop.expectedHarvestDate)],
     ["Plants", crop.plantedQuantity],
+    ["Harvesting", describeHarvestPlan(crop)],
+    ...(crop.seasonEndDate
+      ? ([
+          ["Season ends", formatDate(crop.seasonEndDate)],
+          ["Harvests", `${harvestsDone} done of about ${plannedHarvestCount(crop)}`],
+        ] as [string, React.ReactNode][])
+      : []),
     ["Expected yield", formatKg(crop.expectedYieldKg)],
     ["Harvested so far", formatKg(harvested)],
     ["Sold", formatKg(profit?.soldKg ?? 0)],

@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { VEGETABLES } from "../src/lib/vegetables";
+import { DEFAULT_SEASON_DAYS, VEGETABLES } from "../src/lib/vegetables";
+import { expectedKgPerHarvest } from "../src/lib/harvest";
 
 const prisma = new PrismaClient();
 
@@ -61,6 +62,10 @@ async function main() {
     const expectedHarvestDate = addDays(PLANTED, veg.daysToHarvest);
     const plants = plantsFor(veg.name);
     const expectedYieldKg = Math.round(plants * (KG_PER_PLANT[veg.name] ?? 1) * 100) / 100;
+    // Crops that are picked again and again get a repeat interval and a ~6 month season.
+    const harvestIntervalDays = veg.repeatEveryDays ?? null;
+    const seasonEndDate = harvestIntervalDays ? addDays(PLANTED, DEFAULT_SEASON_DAYS) : null;
+    const plan = { expectedHarvestDate, expectedYieldKg, harvestIntervalDays, seasonEndDate };
     await prisma.crop.create({
       data: {
         name: veg.name,
@@ -69,9 +74,11 @@ async function main() {
         expectedHarvestDate,
         plantedQuantity: plants,
         expectedYieldKg,
+        harvestIntervalDays,
+        seasonEndDate,
         status: "GROWING",
         notes: "Expected yield is an estimate - please update.",
-        harvests: { create: { scheduledDate: expectedHarvestDate, expectedQuantityKg: expectedYieldKg } },
+        harvests: { create: { scheduledDate: expectedHarvestDate, expectedQuantityKg: expectedKgPerHarvest(plan) } },
       },
     });
   }
