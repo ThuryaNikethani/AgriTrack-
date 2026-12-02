@@ -21,6 +21,7 @@ import {
   type ReportParams,
 } from "@/lib/reports";
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
+import { getBatchOptions } from "@/lib/batches";
 import { printedByLabel, requireUser } from "@/lib/session";
 import { customerTypeLabel } from "@/lib/sales";
 
@@ -32,12 +33,13 @@ export default async function ReportsPage({
   searchParams: Promise<ReportParams>;
 }) {
   const params = await searchParams;
-  const { type, range, cropId, customer, category } = resolveReportParams(params);
-  const [report, crops] = await Promise.all([
+  const { type, range, cropId, batchId, customer, category } = resolveReportParams(params);
+  const [report, crops, batches] = await Promise.all([
     buildReport(params, printedByLabel(await requireUser())),
     prisma.crop.findMany({ orderBy: [{ status: "asc" }, { name: "asc" }] }),
+    getBatchOptions(),
   ]);
-  const filters = { cropId, customer, category };
+  const filters = { cropId, batchId, customer, category };
   const query = reportQuery({ type, from: range.fromInput, to: range.toInput, ...filters });
   const cfg = reportConfig(type);
   const presets = getPeriodPresets();
@@ -48,7 +50,7 @@ export default async function ReportsPage({
       <div className="print:hidden">
         <PageHeader
           title="Reports"
-          description="Reports for every module - crops, harvests, fertilizers, inventory, sales, expenses and finance. Filter, print, or download as PDF / Excel."
+          description="Reports for every module - batches, crops, harvests, fertilizers, inventory, sales, expenses and finance. Filter, print, or download as PDF / Excel."
           actions={
             <>
               <PrintButton />
@@ -181,6 +183,19 @@ export default async function ReportsPage({
                 <Input id="to" name="to" type="date" defaultValue={range.toInput} className="w-40" />
               </div>
             </>
+          )}
+          {(cfg.usesCrop || cfg.usesBatch) && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="batchId">Batch</Label>
+              <Select id="batchId" name="batchId" defaultValue={batchId ?? ""} className="w-56">
+                <option value="">{type === "batch-summary" ? "All batches (compare)" : "All batches"}</option>
+                {batches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
           )}
           {cfg.usesCrop && (
             <div className="flex flex-col gap-1">

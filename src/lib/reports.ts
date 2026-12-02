@@ -9,11 +9,13 @@ import { getQuantity, getTiming, isCompleted, timingBadge, quantityBadge } from 
 import { customerTypeLabel } from "@/lib/sales";
 import { getStockStatus, stockBadge } from "@/lib/stock";
 import { enumLabel, toNumber } from "@/lib/utils";
-import { formatLkr, type Report, type ReportRow } from "@/lib/report-format";
+import { formatLkr, type Report, type ReportColumn, type ReportRow } from "@/lib/report-format";
 import { matchPreset } from "@/lib/report-periods";
+import { getBatchSummaries, type BatchCropRow } from "@/lib/batches";
 
 /** Sidebar module each report belongs to (used to group reports and to show them on each page). */
 export const REPORT_MODULES = [
+  "Batches",
   "Crops",
   "Harvests",
   "Fertilizers",
@@ -30,11 +32,21 @@ type ReportConfig = {
   /** Defaults to today when no date range is given. */
   daily: boolean;
   usesCrop: boolean;
+  /** Can be limited to one batch (all crop reports, plus the batch report). */
+  usesBatch?: boolean;
   /** Current-state report: the date range is not used. */
   snapshot?: boolean;
 };
 
 export const REPORT_TYPES = {
+  "batch-summary": {
+    label: "Batch Summary Report",
+    module: "Batches",
+    daily: false,
+    usesCrop: false,
+    usesBatch: true,
+    snapshot: true,
+  },
   crops: { label: "Crop Register Report", module: "Crops", daily: false, usesCrop: true },
   cultivation: { label: "Cultivation Report", module: "Crops", daily: true, usesCrop: true },
   "crop-performance": { label: "Crop Performance Report", module: "Crops", daily: false, usesCrop: true },
@@ -65,6 +77,7 @@ export type ReportParams = {
   from?: string;
   to?: string;
   cropId?: string;
+  batchId?: string;
   /** Sales report: VILLA / TEA_FACTORY / EXTERNAL */
   customer?: string;
   /** Expense report: expense category */
@@ -84,6 +97,7 @@ export function resolveReportParams(params: ReportParams) {
 
   const range = parseDateRange(params, defaultFrom);
   const cropId = cfg.usesCrop && params.cropId ? params.cropId : undefined;
+  const batchId = (cfg.usesCrop || cfg.usesBatch) && params.batchId ? params.batchId : undefined;
   const customer =
     type === "sales" && CUSTOMER_TYPES.includes(params.customer as CustomerType)
       ? (params.customer as CustomerType)
@@ -92,7 +106,7 @@ export function resolveReportParams(params: ReportParams) {
     type === "expenses" && EXPENSE_CATEGORIES.some((c) => c.value === params.category)
       ? (params.category as ExpenseCategory)
       : undefined;
-  return { type, range, cropId, customer, category };
+  return { type, range, cropId, batchId, customer, category };
 }
 
 function subtitle(range: DateRange, filters: string[] = []) {
@@ -134,9 +148,15 @@ function printedAt(): string {
 const sum = (rows: ReportRow[], key: string) => rows.reduce((s, r) => s + toNumber(r[key]), 0);
 
 export async function buildReport(params: ReportParams, printedBy?: string): Promise<Report> {
-  const { type, range, cropId, customer, category } = resolveReportParams(params);
-  const crop = cropId ? await prisma.crop.findUnique({ where: { id: cropId } }) : null;
+  const { type, range, cropId, batchId, customer, category } = resolveReportParams(params);
+  const [crop, batch] = await Promise.all([
+    cropId ? prisma.crop.findUnique({ where: { id: cropId } }) : null,
+    batchId ? prisma.batch.findUnique({ where: { id: batchId }, include: { crops: { select: { id: true } } } }) : null,
+  ]);
+  // One crop, the crops of one batch, or no crop filter.
+  const cropFilter = cropId ?? (batch ? { in: batch.crops.map((c) => c.id) } : undefined);
   const filters = [
+    batch ? `Batch: ${batch.name}` : null,
     crop ? `Crop: ${cropLabel(crop)}` : null,
     customer ? `Sold to: ${customerTypeLabel[customer]}` : null,
     category ? `Category: ${expenseCategoryLabel[category]}` : null,
@@ -145,7 +165,7 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
   const base = {
     type,
     title: REPORT_TYPES[type].label,
-    subtitle: snapshot ? `As at ${format(new Date(), "dd MMM yyyy")}` : subtitle(range, filters),
+    subtitle: snapshot ? [`As at ${format(new Date(), "dd MMM yyyy")}`, ...filters].join(" | ") : subtitle(range, filters),
     period: snapshot ? `As at ${format(new Date(), "d MMMM yyyy")}` : periodLabel(range),
     filters,
     generatedAt: printedAt(),
@@ -158,17 +178,18 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       const [crops, usages, harvests] = await Promise.all([
         prisma.crop.findMany({
           where: {
-            id: cropId,
-            OR: [{ status: { in: ["GROWING", "HARVESTING"] } }, { plantedDate: dates }],
+            id: cropFilter,
+            // A chosen batch shows all of its crops.
+            ...(batch ? {} : { OR: [{ status: { in: ["GROWING", "HARVESTING"] } }, { plantedDate: dates }] }),
           },
           orderBy: { plantedDate: "asc" },
         }),
         prisma.fertilizerUsage.findMany({
-          where: { date: dates, cropId },
+          where: { date: dates, cropId: cropFilter },
           include: { crop: true, fertilizer: true },
           orderBy: { date: "asc" },
         }),
-        prisma.harvest.count({ where: { actualDate: dates, cropId } }),
+        prisma.harvest.count({ where: { actualDate: dates, cropId: cropFilter } }),
       ]);
       const cropRows: ReportRow[] = crops.map((c) => ({
         crop: cropLabel(c),
@@ -222,7 +243,7 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
 
     case "harvest": {
       const harvests = await prisma.harvest.findMany({
-        where: { cropId, OR: [{ scheduledDate: dates }, { actualDate: dates }] },
+        where: { cropId: cropFilter, OR: [{ scheduledDate: dates }, { actualDate: dates }] },
         include: { crop: true },
         orderBy: { scheduledDate: "asc" },
       });
@@ -278,7 +299,7 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
 
     case "sales": {
       const sales = await prisma.sale.findMany({
-        where: { saleDate: dates, cropId, customerType: customer },
+        where: { saleDate: dates, cropId: cropFilter, customerType: customer },
         include: { crop: true },
         orderBy: { saleDate: "asc" },
       });
@@ -320,7 +341,7 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
 
     case "expenses": {
       const expenses = await prisma.expense.findMany({
-        where: { date: dates, cropId, category },
+        where: { date: dates, cropId: cropFilter, category },
         include: { crop: true },
         orderBy: { date: "asc" },
       });
@@ -420,11 +441,11 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
     case "crop-performance": {
       const [crops, profits] = await Promise.all([
         prisma.crop.findMany({
-          where: { id: cropId, plantedDate: { lte: range.to } },
+          where: { id: cropFilter, plantedDate: { lte: range.to } },
           include: { harvests: true },
           orderBy: { plantedDate: "asc" },
         }),
-        getCropProfitability(undefined, cropId),
+        getCropProfitability(undefined, cropId, batchId),
       ]);
       const profitMap = new Map(profits.map((p) => [p.cropId, p]));
       const rows: ReportRow[] = crops.map((c) => {
@@ -477,7 +498,7 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
 
     case "fertilizer-usage": {
       const usages = await prisma.fertilizerUsage.findMany({
-        where: { date: dates, cropId },
+        where: { date: dates, cropId: cropFilter },
         include: { crop: true, fertilizer: true },
         orderBy: { date: "asc" },
       });
@@ -565,12 +586,150 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       };
     }
 
+    case "batch-summary": {
+      const batches = await getBatchSummaries(batchId);
+      if (!batchId) {
+        // All batches side by side.
+        const rows: ReportRow[] = batches.map((b) => ({
+          batch: b.name,
+          started: b.startDate.toISOString(),
+          ends: b.endDate?.toISOString() ?? null,
+          status: b.active ? "Active" : "Finished",
+          crops: b.totals.crops,
+          plants: b.totals.plants,
+          harvested: b.totals.harvestedKg,
+          expected: b.totals.expectedKg,
+          revenue: b.totals.revenue,
+          costs: b.totals.totalCost,
+          profit: b.totals.profit,
+          _highlight: b.totals.profit < 0 ? "danger" : null,
+        }));
+        return {
+          ...base,
+          summary: [
+            { label: "Batches", value: String(rows.length) },
+            { label: "Total harvested", value: `${sum(rows, "harvested").toFixed(2)} kg` },
+            { label: "Total revenue", value: formatLkr(sum(rows, "revenue")) },
+            { label: "Total profit", value: formatLkr(sum(rows, "profit")) },
+          ],
+          sections: [
+            {
+              columns: [
+                { key: "batch", header: "Batch" },
+                { key: "started", header: "Started", format: "date" },
+                { key: "ends", header: "Ends", format: "date" },
+                { key: "status", header: "Status" },
+                { key: "crops", header: "Crops", format: "number" },
+                { key: "plants", header: "Plants", format: "number" },
+                { key: "harvested", header: "Harvested", format: "kg" },
+                { key: "expected", header: "Expected", format: "kg" },
+                { key: "revenue", header: "Revenue", format: "currency" },
+                { key: "costs", header: "Costs", format: "currency" },
+                { key: "profit", header: "Profit / loss", format: "currency" },
+              ],
+              rows,
+              totals: {
+                batch: "Total",
+                crops: sum(rows, "crops"),
+                plants: sum(rows, "plants"),
+                harvested: sum(rows, "harvested"),
+                expected: sum(rows, "expected"),
+                revenue: sum(rows, "revenue"),
+                costs: sum(rows, "costs"),
+                profit: sum(rows, "profit"),
+              },
+            },
+          ],
+          notes: ["Choose a batch to see each of its crops. Highlighted batches made a loss."],
+        };
+      }
+
+      const b = batches[0];
+      const toRow = (c: BatchCropRow): ReportRow => ({
+        crop: cropLabel(c),
+        planted: c.plantedDate.toISOString(),
+        every: c.harvestIntervalDays,
+        harvests: c.harvestIntervalDays ? `${c.harvestsDone} of ~${c.harvestsPlanned}` : String(c.harvestsDone),
+        seasonEnd: c.seasonEndDate?.toISOString() ?? null,
+        expected: c.expectedYieldKg,
+        harvested: c.harvestedKg,
+        achievement: c.expectedYieldKg > 0 ? (c.harvestedKg / c.expectedYieldKg) * 100 : null,
+        revenue: c.revenue,
+        costs: c.totalCost,
+        profit: c.profit,
+        status: enumLabel(c.status),
+        _highlight: c.profit < 0 ? "danger" : null,
+      });
+      const moneyColumns: ReportColumn[] = [
+        { key: "revenue", header: "Revenue", format: "currency" },
+        { key: "costs", header: "Costs", format: "currency" },
+        { key: "profit", header: "Profit / loss", format: "currency" },
+        { key: "status", header: "Status" },
+      ];
+      const totalsOf = (rows: ReportRow[]) => ({
+        crop: "Total",
+        expected: sum(rows, "expected"),
+        harvested: sum(rows, "harvested"),
+        revenue: sum(rows, "revenue"),
+        costs: sum(rows, "costs"),
+        profit: sum(rows, "profit"),
+      });
+      const repeated = b?.repeated.map(toRow) ?? [];
+      const single = b?.single.map(toRow) ?? [];
+      const ends = b?.endDate ? format(b.endDate, "dd MMM yyyy") : "ongoing";
+      return {
+        ...base,
+        summary: b
+          ? [
+              { label: "Period", value: `${format(b.startDate, "dd MMM yyyy")} - ${ends}` },
+              { label: "Crops", value: `${b.totals.crops} (${b.repeated.length} repeated, ${b.single.length} single)` },
+              { label: "Plants", value: String(b.totals.plants) },
+              { label: "Harvested", value: `${b.totals.harvestedKg.toFixed(2)} of ${b.totals.expectedKg.toFixed(2)} kg` },
+              { label: "Revenue", value: formatLkr(b.totals.revenue) },
+              { label: b.totals.profit >= 0 ? "Profit" : "Loss", value: formatLkr(b.totals.profit) },
+            ]
+          : [],
+        sections: [
+          {
+            title: "Repeated harvest crops",
+            columns: [
+              { key: "crop", header: "Crop" },
+              { key: "every", header: "Every (days)", format: "number" },
+              { key: "harvests", header: "Harvests" },
+              { key: "seasonEnd", header: "Season ends", format: "date" },
+              { key: "expected", header: "Expected", format: "kg" },
+              { key: "harvested", header: "Harvested", format: "kg" },
+              { key: "achievement", header: "Achieved", format: "percent" },
+              ...moneyColumns,
+            ],
+            rows: repeated,
+            totals: totalsOf(repeated),
+          },
+          {
+            title: "Single harvest crops",
+            columns: [
+              { key: "crop", header: "Crop" },
+              { key: "planted", header: "Planted", format: "date" },
+              { key: "harvests", header: "Harvests" },
+              { key: "expected", header: "Expected", format: "kg" },
+              { key: "harvested", header: "Harvested", format: "kg" },
+              { key: "achievement", header: "Achieved", format: "percent" },
+              ...moneyColumns,
+            ],
+            rows: single,
+            totals: totalsOf(single),
+          },
+        ],
+        notes: ["Costs are direct expenses plus the estimated fertilizer cost. Highlighted crops made a loss."],
+      };
+    }
+
     case "crops": {
       // Crops planted in the period plus every crop still growing / harvesting.
       const crops = await prisma.crop.findMany({
         where: {
-          id: cropId,
-          OR: [{ plantedDate: dates }, { status: { in: ["GROWING", "HARVESTING"] } }],
+          id: cropFilter,
+          ...(batch ? {} : { OR: [{ plantedDate: dates }, { status: { in: ["GROWING", "HARVESTING"] } }] }),
         },
         include: { harvests: { select: { actualQuantityKg: true, actualDate: true } } },
         orderBy: { plantedDate: "asc" },
@@ -818,11 +977,13 @@ export function reportQuery(params: {
   from: string;
   to: string;
   cropId?: string;
+  batchId?: string;
   customer?: string;
   category?: string;
 }) {
   const q = new URLSearchParams({ type: params.type, from: params.from, to: params.to });
   if (params.cropId) q.set("cropId", params.cropId);
+  if (params.batchId) q.set("batchId", params.batchId);
   if (params.customer) q.set("customer", params.customer);
   if (params.category) q.set("category", params.category);
   return q.toString();

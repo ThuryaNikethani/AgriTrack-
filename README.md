@@ -28,7 +28,9 @@ It keeps cultivation, harvests, fertilizer, inventory, sales, expenses and profi
 
 ### Reports
 
-Daily Cultivation · Daily Harvest · Daily Sales · Daily Expense · Monthly Financial · Annual Financial · Crop Performance · Fertilizer Usage · Profit & Loss · Inventory
+Batch Summary · Daily Cultivation · Daily Harvest · Daily Sales · Daily Expense · Monthly Financial · Annual Financial · Crop Performance · Fertilizer Usage · Profit & Loss · Inventory
+
+Crop, harvest, fertilizer, sales and expense reports can be limited to one **batch**.
 
 ### Profit calculation
 
