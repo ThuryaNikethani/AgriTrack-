@@ -11,10 +11,11 @@ It keeps cultivation, harvests, fertilizer, inventory, sales, expenses and profi
 | Module | What it does |
 | --- | --- |
 | **Dashboard** | Overview of active crops, harvests that are due or overdue, reorder reminders, monthly income, expenses and profit, and charts |
+| **Batches** | Crops planted in the same round form a batch (*Batch 1 - Sep 2026*). Each batch shows its repeated and single harvest crops, harvest progress, revenue, costs and profit, and batches can be compared |
 | **Crop Management** | Crop cycles with vegetable, variety, bed, planting date, expected harvest date, number of plants and expected yield |
 | **Harvest Management** | Scheduled vs actual harvest date and quantity. Rows are **highlighted** when a harvest is overdue, late, or **below the expected quantity** (±10% tolerance) |
 | **Repeated harvests** | Crops picked or cut again and again (spring onion, tomato, beans, ...) are set to *harvest every N days* until the season ends. Recording a harvest schedules the next one automatically |
-| **New season** | *Start new season* on a crop copies its bed and details into a new crop cycle (change the vegetable to rotate the bed) and marks the old cycle completed |
+| **New season** | *Start new season* on a crop copies its bed and details into a new crop cycle in the next batch (created automatically if needed) (change the vegetable to rotate the bed) and marks the old cycle completed |
 | **Season views** | The Crops page opens on the *Current season*. *Past seasons* lists finished cycles grouped by planting month, with the date each one ended |
 | **Sales Management** | Sales to the Villa, the Tea Factory or external customers. Records quantity in kg or g, unit price, total, and the remaining harvest stock |
 | **Expense Management** | Fertilizer, seeds, labour, equipment, maintenance and other costs. Each expense can be linked to a crop |

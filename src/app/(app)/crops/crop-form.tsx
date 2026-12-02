@@ -20,7 +20,23 @@ export type NewSeasonTemplate = {
   values: Partial<Crop>;
 };
 
-export function CropForm({ crop, template }: { crop?: Crop; template?: NewSeasonTemplate }) {
+export type BatchOption = { id: string; label: string };
+
+/** Select value that creates the next batch when the crop is saved (see crops/actions). */
+const NEW_BATCH = "new";
+
+export function CropForm({
+  crop,
+  template,
+  batches = [],
+  defaultBatchId,
+}: {
+  crop?: Crop;
+  template?: NewSeasonTemplate;
+  batches?: BatchOption[];
+  /** Pre-selected batch for a new crop ("new" = create the next batch). */
+  defaultBatchId?: string;
+}) {
   const [state, formAction] = useActionState(crop ? updateCrop : createCrop, initialActionState);
   const formRef = useRef<HTMLFormElement>(null);
   const e = state.errors ?? {};
@@ -93,6 +109,17 @@ export function CropForm({ crop, template }: { crop?: Crop; template?: NewSeason
       <div className="sm:col-span-2">
         <FormMessage state={state} />
       </div>
+      <Field label="Batch" htmlFor="batchId" error={e.batchId} className="sm:col-span-2">
+        <Select id="batchId" name="batchId" defaultValue={crop ? (crop.batchId ?? "") : (defaultBatchId ?? batches[0]?.id ?? NEW_BATCH)}>
+          {batches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.label}
+            </option>
+          ))}
+          <option value={NEW_BATCH}>+ Start a new batch (named automatically)</option>
+          <option value="">No batch</option>
+        </Select>
+      </Field>
       <Field label="Vegetable" htmlFor="name" error={e.name}>
         <Input
           id="name"

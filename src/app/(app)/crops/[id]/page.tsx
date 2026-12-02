@@ -22,6 +22,7 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
   const crop = await prisma.crop.findUnique({
     where: { id },
     include: {
+      batch: { select: { id: true, name: true } },
       harvests: { orderBy: { scheduledDate: "asc" } },
       fertilizerUsages: { orderBy: { date: "desc" }, include: { fertilizer: true } },
     },
@@ -33,6 +34,16 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
   const harvestsDone = crop.harvests.filter((h) => h.actualDate != null).length;
 
   const details: [string, React.ReactNode][] = [
+    [
+      "Batch",
+      crop.batch ? (
+        <Link href={`/batches/${crop.batch.id}`} className="text-green-700 hover:underline">
+          {crop.batch.name}
+        </Link>
+      ) : (
+        "-"
+      ),
+    ],
     ["Scientific name", crop.scientificName ? <em>{crop.scientificName}</em> : "-"],
     ["Variety", crop.variety ?? "-"],
     ["Bed / section", crop.bedLocation ?? "-"],

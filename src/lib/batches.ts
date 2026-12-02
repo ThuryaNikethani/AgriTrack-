@@ -127,11 +127,14 @@ export async function getBatchSummaries(batchId?: string): Promise<BatchSummary[
   });
 }
 
+/** Value of the "create a new batch" choice in the crop form. */
+export const NEW_BATCH = "new";
+
 /** Batches for select boxes, newest first. */
 export function getBatchOptions() {
   return prisma.batch
-    .findMany({ orderBy: { startDate: "desc" }, select: { id: true, name: true } })
-    .then((rows) => rows.map((b) => ({ id: b.id, label: b.name })));
+    .findMany({ orderBy: { startDate: "desc" }, select: { id: true, name: true, startDate: true } })
+    .then((rows) => rows.map((b) => ({ id: b.id, label: b.name, startDate: b.startDate })));
 }
 
 /** Suggested values for a new batch: "Batch 3 - Dec 2026", starting today, about 6 months long. */

@@ -8,10 +8,12 @@ import { requireUser } from "@/lib/session";
 import { parseForm, zDate, zOptionalDate, zOptionalText, zPositive } from "@/lib/forms";
 import { expectedKgPerHarvest } from "@/lib/harvest";
 import { clearPendingHarvests, scheduleNextHarvest } from "@/lib/harvest-schedule";
+import { NEW_BATCH, suggestNewBatch } from "@/lib/batches";
 import type { ActionState } from "@/components/form-helpers";
 
 const cropSchema = z
   .object({
+    batchId: z.string().optional(),
     name: z.string({ required_error: "Vegetable name is required" }).min(1).max(100),
     scientificName: z.string().max(150).optional(),
     variety: z.string().max(100).optional(),
@@ -42,16 +44,26 @@ const cropSchema = z
     message: "Season end must be on or after the first harvest",
     path: ["seasonEndDate"],
   })
-  .transform(({ harvestMode, harvestIntervalDays, seasonEndDate, ...rest }) => ({
+  .transform(({ harvestMode, harvestIntervalDays, seasonEndDate, batchId, ...rest }) => ({
     ...rest,
+    batchId: batchId ?? null,
     harvestIntervalDays: harvestMode === "REPEATED" ? harvestIntervalDays! : null,
     seasonEndDate: harvestMode === "REPEATED" ? seasonEndDate! : null,
   }));
+
+/** "new" in the batch select creates the next batch, starting on the planting date. */
+async function resolveBatch(data: { batchId: string | null; plantedDate: Date }) {
+  if (data.batchId !== NEW_BATCH) return data.batchId;
+  const batch = await prisma.batch.create({ data: await suggestNewBatch(data.plantedDate) });
+  revalidatePath("/batches");
+  return batch.id;
+}
 
 export async function createCrop(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
   const parsed = parseForm(cropSchema, formData);
   if (!parsed.success) return parsed.state;
+  parsed.data.batchId = await resolveBatch(parsed.data);
 
   const crop = await prisma.crop.create({
     data: {
@@ -80,6 +92,7 @@ export async function createCrop(_prev: ActionState, formData: FormData): Promis
 
   revalidatePath("/crops");
   revalidatePath("/harvests");
+  revalidatePath("/batches", "layout");
   redirect(`/crops/${crop.id}`);
 }
 
@@ -88,6 +101,7 @@ export async function updateCrop(_prev: ActionState, formData: FormData): Promis
   const id = String(formData.get("id") ?? "");
   const parsed = parseForm(cropSchema, formData);
   if (!parsed.success) return parsed.state;
+  parsed.data.batchId = await resolveBatch(parsed.data);
 
   await prisma.crop.update({ where: { id }, data: parsed.data });
   if (parsed.data.status === "COMPLETED" || parsed.data.status === "FAILED") {
@@ -98,6 +112,7 @@ export async function updateCrop(_prev: ActionState, formData: FormData): Promis
 
   revalidatePath("/crops");
   revalidatePath("/harvests");
+  revalidatePath("/batches", "layout");
   revalidatePath(`/crops/${id}`);
   redirect(`/crops/${id}`);
 }

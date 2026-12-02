@@ -7,6 +7,7 @@ import type { CropStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { FilterTabs } from "@/components/filter-tabs";
+import { getBatchOptions } from "@/lib/batches";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDate, formatKg } from "@/lib/utils";
 
@@ -24,15 +25,32 @@ const VIEWS = {
 } as const satisfies Record<string, { label: string; statuses: CropStatus[] }>;
 type View = keyof typeof VIEWS;
 
-export default async function CropsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const { view: requested } = await searchParams;
-  const view: View = requested && requested in VIEWS ? (requested as View) : "current";
+export default async function CropsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; batch?: string }>;
+}) {
+  const { view: requested, batch: batchParam } = await searchParams;
+  const batches = await getBatchOptions();
+  const batch = batches.find((b) => b.id === batchParam);
+  // A chosen batch shows all its crops (it may have finished already).
+  const view: View = requested && requested in VIEWS ? (requested as View) : batch ? "all" : "current";
+  const batchWhere = batch ? { batchId: batch.id } : {};
+
+  /** Keeps the other filter when one changes. */
+  const hrefFor = (v: View, b: string | undefined) => {
+    const q = new URLSearchParams();
+    if (v !== (b ? "all" : "current")) q.set("view", v);
+    if (b) q.set("batch", b);
+    return q.size ? `/crops?${q}` : "/crops";
+  };
 
   const [crops, counts] = await Promise.all([
     prisma.crop.findMany({
-      where: { status: { in: [...VIEWS[view].statuses] } },
+      where: { status: { in: [...VIEWS[view].statuses] }, ...batchWhere },
       orderBy: [{ plantedDate: "desc" }, { name: "asc" }],
       include: {
+        batch: { select: { name: true } },
         harvests: {
           select: {
             scheduledDate: true,
@@ -42,16 +60,16 @@ export default async function CropsPage({ searchParams }: { searchParams: Promis
         },
       },
     }),
-    prisma.crop.groupBy({ by: ["status"], _count: true }),
+    prisma.crop.groupBy({ by: ["status"], where: batchWhere, _count: true }),
   ]);
   const countOf = (v: View) =>
     counts.filter((c) => (VIEWS[v].statuses as readonly string[]).includes(c.status)).reduce((n, c) => n + c._count, 0);
 
-  // Past seasons (and "All") are grouped by the month the cycle was planted.
-  const grouped = view === "past" || view === "all";
+  // Past seasons (and "All") are grouped by batch, or by planting month for crops without one.
+  const grouped = (view === "past" || view === "all") && !batch;
   const groups = new Map<string, typeof crops>();
   for (const crop of crops) {
-    const key = grouped ? `Planted ${format(crop.plantedDate, "MMMM yyyy")}` : "";
+    const key = grouped ? (crop.batch?.name ?? `Planted ${format(crop.plantedDate, "MMMM yyyy")}`) : "";
     groups.set(key, [...(groups.get(key) ?? []), crop]);
   }
 
@@ -70,12 +88,22 @@ export default async function CropsPage({ searchParams }: { searchParams: Promis
       <FilterTabs
         className="mb-6"
         tabs={(Object.keys(VIEWS) as View[]).map((v) => ({
-          href: v === "current" ? "/crops" : `/crops?view=${v}`,
+          href: hrefFor(v, batch?.id),
           label: VIEWS[v].label,
           active: view === v,
           count: countOf(v),
         }))}
       />
+
+      {batches.length > 0 && (
+        <FilterTabs
+          className="mb-6 ml-0 sm:ml-3"
+          tabs={[
+            { href: hrefFor(view, undefined), label: "All batches", active: !batch },
+            ...batches.map((b) => ({ href: hrefFor("all", b.id), label: b.label, active: batch?.id === b.id })),
+          ]}
+        />
+      )}
 
       {crops.length === 0 && (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-gray-300 bg-white/70 p-12 text-center text-gray-500">
