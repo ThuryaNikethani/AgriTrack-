@@ -58,6 +58,15 @@ async function main() {
     return;
   }
 
+  const batch = await prisma.batch.create({
+    data: {
+      name: "Batch 1 - Sep 2026",
+      startDate: PLANTED,
+      endDate: addDays(PLANTED, DEFAULT_SEASON_DAYS),
+      notes: "First planting in the polytunnel.",
+    },
+  });
+
   for (const veg of VEGETABLES) {
     const expectedHarvestDate = addDays(PLANTED, veg.daysToHarvest);
     const plants = plantsFor(veg.name);
@@ -68,6 +77,7 @@ async function main() {
     const plan = { expectedHarvestDate, expectedYieldKg, harvestIntervalDays, seasonEndDate };
     await prisma.crop.create({
       data: {
+        batchId: batch.id,
         name: veg.name,
         scientificName: veg.scientificName,
         plantedDate: PLANTED,

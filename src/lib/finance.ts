@@ -152,12 +152,16 @@ async function getFertilizerUnitCosts() {
  * linked to it and the cost of fertilizer applied to it.
  * Optionally limited to activity inside a date range.
  */
-export async function getCropProfitability(range?: { from: Date; to: Date }, cropId?: string): Promise<CropProfit[]> {
+export async function getCropProfitability(
+  range?: { from: Date; to: Date },
+  cropId?: string,
+  batchId?: string,
+): Promise<CropProfit[]> {
   const dateFilter = range ? { gte: range.from, lte: range.to } : undefined;
 
   const [crops, unitCosts] = await Promise.all([
     prisma.crop.findMany({
-      where: cropId ? { id: cropId } : undefined,
+      where: { ...(cropId ? { id: cropId } : {}), ...(batchId ? { batchId } : {}) },
       orderBy: { plantedDate: "desc" },
       include: {
         sales: { where: { saleDate: dateFilter }, select: { quantityKg: true, totalAmount: true, customerType: true } },

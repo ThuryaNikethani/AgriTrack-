@@ -73,8 +73,27 @@ enum CropStatus {
   FAILED
 }
 
+// ---------------------------------------------------------------------------
+// Batches: crops planted together in one round (e.g. "Batch 1 - Sep 2026")
+// ---------------------------------------------------------------------------
+
+model Batch {
+  id        String    @id @default(cuid())
+  name      String
+  startDate DateTime
+  endDate   DateTime? // when the batch is expected to finish (or finished)
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  crops Crop[]
+
+  @@index([startDate])
+}
+
 model Crop {
   id                  String     @id @default(cuid())
+  batchId             String?
   name                String // vegetable type e.g. Tomato
   scientificName      String? // e.g. Solanum lycopersicum
   variety             String?
@@ -90,12 +109,14 @@ model Crop {
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
+  batch            Batch?            @relation(fields: [batchId], references: [id], onDelete: SetNull)
   harvests         Harvest[]
   fertilizerUsages FertilizerUsage[]
   sales            Sale[]
   expenses         Expense[]
 
   @@index([status])
+  @@index([batchId])
 }
 
 // ---------------------------------------------------------------------------
