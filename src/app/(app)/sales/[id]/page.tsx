@@ -8,7 +8,10 @@ import { PaymentForm } from "@/components/payment-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
-import { paymentStatusVariant, saleBalance } from "@/lib/customers";
+import { getCustomerOptions, paymentStatusVariant, saleBalance } from "@/lib/customers";
+import { toDateInput, toNumber } from "@/lib/utils";
+import { Pencil } from "lucide-react";
+import { EditSaleForm } from "../edit-sale-form";
 import { cropName } from "@/lib/vegetables";
 import { getT } from "@/i18n/server";
 import { deletePayment, deleteSaleAndReturn, recordSalePayment } from "../actions";
@@ -29,6 +32,23 @@ export default async function SalePage({ params }: { params: Promise<{ id: strin
     },
   });
   if (!sale) notFound();
+  const [customers, cropHarvests] = await Promise.all([
+    getCustomerOptions(),
+    prisma.harvest.findMany({
+      where: { cropId: sale.cropId, actualDate: { not: null } },
+      orderBy: { actualDate: "desc" },
+      select: { id: true, actualDate: true, actualQuantityKg: true, sales: { where: { id: { not: sale.id } }, select: { quantityKg: true } } },
+    }),
+  ]);
+  // The sale's own customer stays in the list even if it was made inactive.
+  if (!customers.some((x) => x.id === sale.customerId)) {
+    customers.push({ id: sale.customer.id, name: sale.customer.name, type: sale.customerType, phone: sale.customer.phone });
+  }
+  const harvestChoices = cropHarvests.map((h) => ({
+    id: h.id,
+    date: h.actualDate!.toISOString(),
+    availableKg: Math.max(0, Math.round(((h.actualQuantityKg ?? 0) - h.sales.reduce((n, s) => n + s.quantityKg, 0)) * 1000) / 1000),
+  }));
   const t = await getT();
   const c = t.customers;
   const money = t.fmt.currency;
@@ -135,6 +155,27 @@ export default async function SalePage({ params }: { params: Promise<{ id: strin
               <PaymentForm action={recordSalePayment} idName="saleId" idValue={sale.id} balance={b.balance} />
             </CardContent>
           )}
+        </Card>
+
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <CardTitle icon={Pencil}>{c.sale.editTitle}</CardTitle>
+          </CardHeader>
+          <CardContent className="max-w-2xl">
+            <EditSaleForm
+              sale={{
+                id: sale.id,
+                customerId: sale.customerId,
+                harvestId: sale.harvestId,
+                saleDate: toDateInput(sale.saleDate),
+                quantityKg: sale.quantityKg,
+                unitPrice: toNumber(sale.unitPrice),
+                notes: sale.notes,
+              }}
+              customers={customers}
+              harvests={harvestChoices}
+            />
+          </CardContent>
         </Card>
       </div>
     </>

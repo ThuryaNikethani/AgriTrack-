@@ -92,6 +92,10 @@ export const customers = messages({
     harvestLeft: (kg: string) => `Only ${kg} kg of this harvest is left.`,
     paidTooMuch: "Paid now cannot be more than the total.",
     selectCustomerError: "Select a customer or enter a new customer's name",
+    editTitle: "Edit sale",
+    quantityKg: "Quantity (kg)",
+    saved: "Sale updated.",
+    belowPaid: (paid: string) => `The new total cannot be less than what is already paid (${paid}).`,
   },
   harvestSales: {
     title: "Sold from this harvest",
@@ -190,6 +194,10 @@ export const customers = messages({
     harvestLeft: (kg: string) => `මෙම අස්වැන්නෙන් ඉතිරිව ඇත්තේ kg ${kg} පමණි.`,
     paidTooMuch: "දැන් ගෙවූ මුදල එකතුවට වඩා වැඩි විය නොහැක.",
     selectCustomerError: "පාරිභෝගිකයෙක් තෝරන්න, නැතහොත් නව පාරිභෝගිකයාගේ නම ඇතුළත් කරන්න",
+    editTitle: "විකුණුම සංස්කරණය කරන්න",
+    quantityKg: "ප්‍රමාණය (kg)",
+    saved: "විකුණුම යාවත්කාලීන කළා.",
+    belowPaid: (paid: string) => `නව එකතුව දැනටමත් ගෙවූ මුදලට (${paid}) වඩා අඩු විය නොහැක.`,
   },
   harvestSales: {
     title: "මෙම අස්වැන්නෙන් විකුණූ",

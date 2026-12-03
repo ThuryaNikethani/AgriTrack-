@@ -149,6 +149,71 @@ export async function deletePayment(formData: FormData) {
   revalidateSales({ ...payment.sale, id: payment.sale.id });
 }
 
+const editSchema = z.object({
+  id: z.string().min(1),
+  customerId: z.string({ required_error: "Select a customer" }).min(1),
+  harvestId: z.string().optional(),
+  saleDate: zDate,
+  quantityKg: zPositive,
+  unitPrice: zNonNegative,
+  notes: zOptionalText,
+});
+
+/** Changes a sale (customer, date, harvest, quantity, price, notes). Its payments stay. */
+export async function updateSale(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const parsed = await parseForm(editSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const { id, ...data } = parsed.data;
+  const t = await getT();
+  const c = t.customers.sale;
+  const sale = await prisma.sale.findUnique({ where: { id }, include: { payments: true } });
+  if (!sale) return { ok: false, message: t.sales.messages.cropNotFound };
+
+  // Stock, counting this sale's own quantity as available again.
+  const [stock] = await getCropStock({ cropId: sale.cropId });
+  const cropLeft = (stock?.availableKg ?? 0) + sale.quantityKg;
+  if (data.quantityKg > cropLeft + 1e-9) {
+    const msg = t.sales.messages.onlyAvailable(t.fmt.number(cropLeft, 3), cropName(stock?.name ?? "", t.locale));
+    return { ok: false, message: msg, errors: { quantityKg: [msg] } };
+  }
+  const harvestId = data.harvestId || null;
+  if (harvestId) {
+    const left = await harvestAvailableKg(harvestId, id);
+    if (data.quantityKg > left + 1e-9) {
+      const msg = c.harvestLeft(t.fmt.number(left, 3));
+      return { ok: false, message: msg, errors: { quantityKg: [msg] } };
+    }
+  }
+  const totalAmount = Math.round(data.quantityKg * data.unitPrice * 100) / 100;
+  const { paid } = saleBalance(sale);
+  if (totalAmount + 1e-9 < paid) {
+    const msg = c.belowPaid(t.fmt.currency(paid));
+    return { ok: false, message: msg, errors: { unitPrice: [msg] } };
+  }
+
+  const customer = await prisma.customer.findUniqueOrThrow({ where: { id: data.customerId } });
+  const updated = await prisma.sale.update({
+    where: { id },
+    data: {
+      customerId: customer.id,
+      customerType: customer.type,
+      customerName: customer.name,
+      harvestId,
+      saleDate: data.saleDate,
+      quantityKg: data.quantityKg,
+      unitPrice: data.unitPrice,
+      totalAmount,
+      notes: data.notes ?? null,
+    },
+  });
+  revalidateSales({ ...updated, id });
+  // The previous customer / harvest pages change too.
+  revalidatePath(`/customers/${sale.customerId}`);
+  if (sale.harvestId) revalidatePath(`/harvests/${sale.harvestId}/record`);
+  return { ok: true, message: c.saved };
+}
+
 /** Deletes a sale from its own page, then goes back to the sales list. */
 export async function deleteSaleAndReturn(formData: FormData) {
   await deleteSale(formData);
