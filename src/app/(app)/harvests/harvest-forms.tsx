@@ -7,6 +7,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
 import { buttonVariants } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
+import { useSinglishGuard } from "@/components/singlish-guard";
 
 type CropOption = { id: string; label: string };
 
@@ -15,9 +16,11 @@ export function ScheduleHarvestForm({ crops, defaultCropId }: { crops: CropOptio
   const e = state.errors ?? {};
   const t = useT();
   const f = t.harvests.form;
+  const guard = useSinglishGuard();
 
   return (
-    <form action={formAction} className="grid gap-4 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guard.onSubmit} className="grid gap-4 sm:grid-cols-2">
+      {guard.dialog}
       <div className="sm:col-span-2">
         <FormMessage state={state} />
       </div>
@@ -76,9 +79,11 @@ export function RecordHarvestForm({
   const e = state.errors ?? {};
   const t = useT();
   const f = t.harvests.form;
+  const guard = useSinglishGuard();
 
   return (
-    <form action={formAction} className="grid gap-4 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guard.onSubmit} className="grid gap-4 sm:grid-cols-2">
+      {guard.dialog}
       <input type="hidden" name="id" value={harvestId} />
       <div className="sm:col-span-2">
         <FormMessage state={state} />

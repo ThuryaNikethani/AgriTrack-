@@ -6,8 +6,14 @@ import { Field, Input, Select } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
 import { toDateInput } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { useSinglishGuard } from "@/components/singlish-guard";
+import { SuggestInput, type Suggestion } from "@/components/suggest-input";
 
-export function ItemForm() {
+export function ItemForm({
+  suggestions = { names: [], units: [] },
+}: {
+  suggestions?: { names: Suggestion[]; units: Suggestion[] };
+}) {
   const [state, formAction] = useActionState(createItem, initialActionState);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -16,12 +22,14 @@ export function ItemForm() {
   const e = state.errors ?? {};
   const t = useT();
   const f = t.inventory.form;
+  const guard = useSinglishGuard();
 
   return (
-    <form ref={ref} action={formAction} className="grid gap-3">
+    <form ref={ref} action={formAction} onSubmit={guard.onSubmit} className="grid gap-3">
+      {guard.dialog}
       <FormMessage state={state} />
       <Field label={f.name} htmlFor="item-name" error={e.name}>
-        <Input id="item-name" name="name" placeholder={f.namePlaceholder} required />
+        <SuggestInput id="item-name" name="name" options={suggestions.names} placeholder={f.namePlaceholder} required />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label={f.category} htmlFor="item-category" error={e.category}>
@@ -32,7 +40,15 @@ export function ItemForm() {
           </Select>
         </Field>
         <Field label={f.unit} htmlFor="item-unit" error={e.unit}>
-          <Input id="item-unit" name="unit" placeholder={f.unitPlaceholder} required />
+          <SuggestInput
+            id="item-unit"
+            name="unit"
+            options={suggestions.units}
+            pickValue="value"
+            placeholder={f.unitPlaceholder}
+            data-no-translit
+            required
+          />
         </Field>
         <Field label={f.openingQty} htmlFor="item-qty" error={e.quantity}>
           <Input id="item-qty" name="quantity" type="number" step="0.01" min={0} defaultValue={0} />
@@ -58,9 +74,11 @@ export function MovementForm({ items }: { items: { id: string; label: string }[]
   const e = state.errors ?? {};
   const t = useT();
   const f = t.inventory.form;
+  const guard = useSinglishGuard();
 
   return (
-    <form ref={ref} action={formAction} className="grid gap-3">
+    <form ref={ref} action={formAction} onSubmit={guard.onSubmit} className="grid gap-3">
+      {guard.dialog}
       <FormMessage state={state} />
       <Field label={f.item} htmlFor="mv-item" error={e.itemId}>
         <Select id="mv-item" name="itemId" defaultValue="" required>

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { cropLabel } from "@/lib/crops";
 import { getT } from "@/i18n/server";
+import { fertilizerFormSuggestions } from "@/lib/suggestions";
 import { deleteFertilizer, deletePurchase, deleteUsage } from "../actions";
 import { FertilizerForm, PurchaseForm, UsageForm } from "../fertilizer-forms";
 
@@ -21,7 +22,7 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
   const t = await getT();
   const c = t.fertilizers;
   const { currency: formatCurrency, date: formatDate, number: formatNumber } = t.fmt;
-  const [fertilizer, crops] = await Promise.all([
+  const [fertilizer, crops, suggestions] = await Promise.all([
     prisma.fertilizer.findUnique({
       where: { id },
       include: {
@@ -33,6 +34,7 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
       where: { status: { in: ["GROWING", "HARVESTING"] } },
       orderBy: { name: "asc" },
     }),
+    fertilizerFormSuggestions(),
   ]);
   if (!fertilizer) notFound();
 
@@ -154,7 +156,7 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
               <CardTitle>{c.detail.details}</CardTitle>
             </CardHeader>
             <CardContent>
-              <FertilizerForm fertilizer={fertilizerFields} />
+              <FertilizerForm fertilizer={fertilizerFields} suggestions={suggestions} />
             </CardContent>
           </Card>
         </div>

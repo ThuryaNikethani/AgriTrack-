@@ -14,6 +14,7 @@ import { parseDateRange } from "@/lib/date-range";
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
 import { toNumber } from "@/lib/utils";
 import { getT } from "@/i18n/server";
+import { expenseDescriptionSuggestions } from "@/lib/suggestions";
 import { deleteExpense } from "./actions";
 import { ExpenseForm } from "./expense-form";
 
@@ -35,7 +36,7 @@ export default async function ExpensesPage({
     ? (params.category as ExpenseCategory)
     : undefined;
 
-  const [expenses, crops] = await Promise.all([
+  const [expenses, crops, descriptions] = await Promise.all([
     prisma.expense.findMany({
       where: { date: { gte: range.from, lte: range.to }, category },
       orderBy: { date: "desc" },
@@ -45,6 +46,7 @@ export default async function ExpensesPage({
       },
     }),
     prisma.crop.findMany({ orderBy: [{ status: "asc" }, { name: "asc" }] }),
+    expenseDescriptionSuggestions(),
   ]);
 
   const total = expenses.reduce((sum, e) => sum + toNumber(e.amount), 0);
@@ -140,7 +142,10 @@ export default async function ExpensesPage({
               <CardTitle>{c.recordTitle}</CardTitle>
             </CardHeader>
             <CardContent>
-              <ExpenseForm crops={crops.map((crop) => ({ id: crop.id, label: cropLabel(crop, t.locale) }))} />
+              <ExpenseForm
+                crops={crops.map((crop) => ({ id: crop.id, label: cropLabel(crop, t.locale) }))}
+                descriptions={descriptions}
+              />
             </CardContent>
           </Card>
           <Card>

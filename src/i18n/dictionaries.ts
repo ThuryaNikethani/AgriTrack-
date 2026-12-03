@@ -2,6 +2,7 @@ import type { Locale } from "./config";
 import { formatters } from "./format";
 import { common } from "./messages/common";
 import { nav } from "./messages/nav";
+import { singlish } from "./messages/singlish";
 import { reports } from "./messages/reports";
 import { notifications } from "./messages/notifications";
 import { account, auth, users } from "./messages/account";
@@ -14,7 +15,7 @@ import { fertilizers } from "./messages/fertilizers";
 import { inventory } from "./messages/inventory";
 
 /** Every text group, in both languages. Add new groups here. */
-const groups = { common, nav, dashboard, crops, batches, harvests, fertilizers, inventory, filter, sales, expenses, finance, auth, account, users, notifications, reports };
+const groups = { common, nav, dashboard, crops, batches, harvests, fertilizers, inventory, filter, sales, expenses, finance, auth, account, users, notifications, reports, singlish };
 
 type Groups = typeof groups;
 type Texts = { [K in keyof Groups]: Groups[K]["en"] };

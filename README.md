@@ -27,6 +27,7 @@ AgriTrack keeps crops, batches, harvests, fertilizer, inventory, sales, expenses
 - **Notifications** – In-app alerts, **phone push notifications** (also on a locked phone) and optional email
 - **Installable App** – Can be added to the home screen on Android and iPhone
 - **Secure Access** – Admin and staff roles, change password, and password reset without email: a code sent to the phone, a one-time code from the admin, or printed recovery codes
+- **Sinhala & English** – The whole system, reports and phone alerts work in Sinhala or English (switch with සිං | EN). Text typed in Singlish can be saved in Sinhala letters, and fields suggest matching values as you type in English, Sinhala or Singlish
 - **Modern Green & Gold Design** – Fully responsive on desktop, tablet and mobile
 
 ## 🛠️ Technologies Used
@@ -94,6 +95,11 @@ AgriTrack was developed by the **Research & Development Unit of Athukorala Group
 
 - Crop photos come from the Kurunduwatta Plant Identification cards, except:
 
+
+## 📚 Credits
+
+- Sinhala font: [Noto Sans Sinhala](https://github.com/notofonts/sinhala) by the Noto Project Authors, [SIL Open Font License 1.1](src/assets/fonts/OFL.txt)
+- English word list used to recognise Singlish: [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer, data [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
 ## 👤 Author
 

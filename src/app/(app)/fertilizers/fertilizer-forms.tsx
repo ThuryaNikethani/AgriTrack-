@@ -7,6 +7,8 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState, type ActionState } from "@/components/form-helpers";
 import { toDateInput } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { useSinglishGuard } from "@/components/singlish-guard";
+import { SuggestInput, type Suggestion } from "@/components/suggest-input";
 
 /** Clears a form after a successful submission. */
 function useResetOnSuccess(state: ActionState) {
@@ -17,20 +19,37 @@ function useResetOnSuccess(state: ActionState) {
   return ref;
 }
 
-export function FertilizerForm({ fertilizer }: { fertilizer?: Fertilizer }) {
+export type FertilizerSuggestions = { names: Suggestion[]; suppliers: Suggestion[]; units: Suggestion[] };
+
+export function FertilizerForm({
+  fertilizer,
+  suggestions = { names: [], suppliers: [], units: [] },
+}: {
+  fertilizer?: Fertilizer;
+  suggestions?: FertilizerSuggestions;
+}) {
   const [state, formAction] = useActionState(fertilizer ? updateFertilizer : createFertilizer, initialActionState);
   const e = state.errors ?? {};
   const t = useT();
   const f = t.fertilizers.form;
+  const guard = useSinglishGuard();
 
   return (
-    <form action={formAction} className="grid gap-4 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guard.onSubmit} className="grid gap-4 sm:grid-cols-2">
+      {guard.dialog}
       {fertilizer && <input type="hidden" name="id" value={fertilizer.id} />}
       <div className="sm:col-span-2">
         <FormMessage state={state} />
       </div>
       <Field label={f.name} htmlFor="name" error={e.name}>
-        <Input id="name" name="name" defaultValue={fertilizer?.name} placeholder={f.namePlaceholder} required />
+        <SuggestInput
+          id="name"
+          name="name"
+          options={suggestions.names}
+          defaultValue={fertilizer?.name}
+          placeholder={f.namePlaceholder}
+          required
+        />
       </Field>
       <Field label={f.type} htmlFor="type" error={e.type}>
         <Select id="type" name="type" defaultValue={fertilizer?.type ?? "ORGANIC"}>
@@ -39,7 +58,16 @@ export function FertilizerForm({ fertilizer }: { fertilizer?: Fertilizer }) {
         </Select>
       </Field>
       <Field label={f.unit} htmlFor="unit" error={e.unit}>
-        <Input id="unit" name="unit" defaultValue={fertilizer?.unit ?? "kg"} placeholder={f.unitPlaceholder} required />
+        <SuggestInput
+          id="unit"
+          name="unit"
+          options={suggestions.units}
+          pickValue="value"
+          defaultValue={fertilizer?.unit ?? "kg"}
+          placeholder={f.unitPlaceholder}
+          data-no-translit
+          required
+        />
       </Field>
       {!fertilizer && (
         <Field label={f.openingStock} htmlFor="currentStock" error={e.currentStock}>
@@ -57,7 +85,7 @@ export function FertilizerForm({ fertilizer }: { fertilizer?: Fertilizer }) {
         />
       </Field>
       <Field label={f.supplier} htmlFor="supplier" error={e.supplier}>
-        <Input id="supplier" name="supplier" defaultValue={fertilizer?.supplier ?? ""} />
+        <SuggestInput id="supplier" name="supplier" options={suggestions.suppliers} defaultValue={fertilizer?.supplier ?? ""} />
       </Field>
       <Field label={f.notes} htmlFor="notes" error={e.notes} className="sm:col-span-2">
         <Textarea id="notes" name="notes" defaultValue={fertilizer?.notes ?? ""} />
@@ -83,9 +111,11 @@ export function UsageForm({
   const e = state.errors ?? {};
   const t = useT();
   const f = t.fertilizers.form;
+  const guard = useSinglishGuard();
 
   return (
-    <form ref={ref} action={formAction} className="grid gap-3">
+    <form ref={ref} action={formAction} onSubmit={guard.onSubmit} className="grid gap-3">
+      {guard.dialog}
       <input type="hidden" name="fertilizerId" value={fertilizerId} />
       <FormMessage state={state} />
       <Field label={f.crop} htmlFor="usage-crop" error={e.cropId}>

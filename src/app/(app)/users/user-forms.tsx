@@ -7,6 +7,7 @@ import { Field, Input, Select } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
 import { useT } from "@/i18n/client";
+import { useSinglishGuard } from "@/components/singlish-guard";
 
 export function CreateUserForm() {
   const [state, formAction] = useActionState(createUser, initialActionState);
@@ -16,9 +17,11 @@ export function CreateUserForm() {
   }, [state]);
   const e = state.errors ?? {};
   const f = useT().users.form;
+  const guard = useSinglishGuard();
 
   return (
-    <form ref={ref} action={formAction} className="grid gap-3">
+    <form ref={ref} action={formAction} onSubmit={guard.onSubmit} className="grid gap-3">
+      {guard.dialog}
       <FormMessage state={state} />
       <Field label={f.name} htmlFor="user-name" error={e.name}>
         <Input id="user-name" name="name" required />
@@ -75,7 +78,8 @@ export function ResetCodeButton({ userId, name }: { userId: string; name: string
   const [state, formAction, pending] = useActionState<ResetCodeState, FormData>(generateResetCode, {});
   const [hidden, setHidden] = useState(false);
   const [copied, setCopied] = useState(false);
-  const rc = useT().users.resetCode;
+  const tt = useT();
+  const rc = tt.users.resetCode;
 
   useEffect(() => {
     setHidden(false);
@@ -100,7 +104,7 @@ export function ResetCodeButton({ userId, name }: { userId: string; name: string
         <div className="w-64 rounded-xl border border-gold-300 bg-gold-50 p-3 text-left text-xs text-gray-700 shadow-soft">
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold text-green-900">{rc.codeFor(name)}</span>
-            <button type="button" aria-label="Close" onClick={() => setHidden(true)} className="text-gray-500 hover:text-gray-800">
+            <button type="button" aria-label={tt.common.actions.close} onClick={() => setHidden(true)} className="text-gray-500 hover:text-gray-800">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -108,7 +112,7 @@ export function ResetCodeButton({ userId, name }: { userId: string; name: string
             <span className="font-mono text-2xl font-bold tracking-[0.3em] text-green-900">{state.code}</span>
             <button
               type="button"
-              aria-label="Copy code"
+              aria-label={tt.common.actions.copy}
               onClick={() => {
                 navigator.clipboard?.writeText(state.code!).then(() => setCopied(true), () => {});
               }}

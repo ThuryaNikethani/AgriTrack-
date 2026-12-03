@@ -6,10 +6,12 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
 import { toDateInput } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { useSinglishGuard } from "@/components/singlish-guard";
+import { SuggestInput, type Suggestion } from "@/components/suggest-input";
 
 type CropOption = { id: string; label: string; availableKg: number };
 
-export function SaleForm({ crops }: { crops: CropOption[] }) {
+export function SaleForm({ crops, customers = [] }: { crops: CropOption[]; customers?: Suggestion[] }) {
   const [state, formAction] = useActionState(createSale, initialActionState);
   const ref = useRef<HTMLFormElement>(null);
   const [quantity, setQuantity] = useState("");
@@ -18,6 +20,7 @@ export function SaleForm({ crops }: { crops: CropOption[] }) {
   const [cropId, setCropId] = useState("");
   const t = useT();
   const f = t.sales.form;
+  const guard = useSinglishGuard();
 
   useEffect(() => {
     if (state.ok) {
@@ -34,7 +37,8 @@ export function SaleForm({ crops }: { crops: CropOption[] }) {
   const selected = crops.find((c) => c.id === cropId);
 
   return (
-    <form ref={ref} action={formAction} className="grid gap-3">
+    <form ref={ref} action={formAction} onSubmit={guard.onSubmit} className="grid gap-3">
+      {guard.dialog}
       <FormMessage state={state} />
       <Field label={f.crop} htmlFor="sale-crop" error={e.cropId}>
         <Select id="sale-crop" name="cropId" value={cropId} onChange={(ev) => setCropId(ev.target.value)} required>
@@ -102,7 +106,7 @@ export function SaleForm({ crops }: { crops: CropOption[] }) {
         </Select>
       </Field>
       <Field label={f.customerName} htmlFor="sale-name" error={e.customerName}>
-        <Input id="sale-name" name="customerName" />
+        <SuggestInput id="sale-name" name="customerName" options={customers} />
       </Field>
       <Field label={f.notes} htmlFor="sale-notes" error={e.notes}>
         <Textarea id="sale-notes" name="notes" />

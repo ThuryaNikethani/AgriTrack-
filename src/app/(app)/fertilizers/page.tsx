@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { getStockStatus, stockRowClass } from "@/lib/stock";
 import { getT } from "@/i18n/server";
+import { fertilizerFormSuggestions } from "@/lib/suggestions";
 import { FertilizerForm } from "./fertilizer-forms";
 
 export async function generateMetadata() {
@@ -19,13 +20,14 @@ export default async function FertilizersPage() {
   const t = await getT();
   const c = t.fertilizers;
   const { date: formatDate, number: formatNumber } = t.fmt;
-  const [fertilizers, recentUsage] = await Promise.all([
+  const [fertilizers, recentUsage, suggestions] = await Promise.all([
     prisma.fertilizer.findMany({ orderBy: { name: "asc" } }),
     prisma.fertilizerUsage.findMany({
       take: 10,
       orderBy: { date: "desc" },
       include: { fertilizer: true, crop: { select: { id: true, name: true, bedLocation: true } } },
     }),
+    fertilizerFormSuggestions(),
   ]);
 
   const low = fertilizers.filter((f) => getStockStatus(f.currentStock, f.reorderLevel) === "LOW");
@@ -124,7 +126,7 @@ export default async function FertilizersPage() {
             <CardTitle>{c.addTitle}</CardTitle>
           </CardHeader>
           <CardContent>
-            <FertilizerForm />
+            <FertilizerForm suggestions={suggestions} />
           </CardContent>
         </Card>
       </div>

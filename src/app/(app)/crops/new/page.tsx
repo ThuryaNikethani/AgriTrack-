@@ -6,6 +6,7 @@ import { addDays, startOfToday } from "@/lib/utils";
 import { DEFAULT_SEASON_DAYS, cropName, findVegetable } from "@/lib/vegetables";
 import { getT } from "@/i18n/server";
 import { getBatchOptions } from "@/lib/batches";
+import { cropFormSuggestions } from "@/lib/suggestions";
 import { CropForm, type NewSeasonTemplate } from "../crop-form";
 
 export async function generateMetadata() {
@@ -20,9 +21,10 @@ export default async function NewCropPage({
   const { from, batchId } = await searchParams;
   const t = await getT();
   const f = t.crops.form;
-  const [previous, batches] = await Promise.all([
+  const [previous, batches, suggestions] = await Promise.all([
     from ? prisma.crop.findUnique({ where: { id: from } }) : null,
     getBatchOptions(),
+    cropFormSuggestions(),
   ]);
 
   // A new season goes into a batch started after the previous crop was planted,
@@ -73,6 +75,7 @@ export default async function NewCropPage({
             template={template}
             batches={batches.map(({ id, label }) => ({ id, label }))}
             defaultBatchId={defaultBatchId}
+            suggestions={suggestions}
           />
         </CardContent>
       </Card>

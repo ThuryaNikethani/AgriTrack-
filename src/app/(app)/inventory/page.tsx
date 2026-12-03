@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { getStockStatus, stockRowClass } from "@/lib/stock";
 import { getT } from "@/i18n/server";
+import { inventoryFormSuggestions } from "@/lib/suggestions";
 import { deleteItem } from "./actions";
 import { ItemForm, MovementForm } from "./inventory-forms";
 
@@ -20,10 +21,11 @@ export default async function InventoryPage() {
   const t = await getT();
   const c = t.inventory;
   const { date: formatDate, number: formatNumber } = t.fmt;
-  const [items, fertilizers, movements] = await Promise.all([
+  const [items, fertilizers, movements, suggestions] = await Promise.all([
     prisma.inventoryItem.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }),
     prisma.fertilizer.findMany({ orderBy: { name: "asc" } }),
     prisma.inventoryMovement.findMany({ take: 10, orderBy: { date: "desc" }, include: { item: true } }),
+    inventoryFormSuggestions(),
   ]);
 
   const all = [
@@ -170,7 +172,7 @@ export default async function InventoryPage() {
               <CardTitle>{c.addTitle}</CardTitle>
             </CardHeader>
             <CardContent>
-              <ItemForm />
+              <ItemForm suggestions={suggestions} />
             </CardContent>
           </Card>
         </div>

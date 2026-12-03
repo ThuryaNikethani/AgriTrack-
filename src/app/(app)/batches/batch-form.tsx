@@ -8,6 +8,7 @@ import { FormMessage, SubmitButton, initialActionState } from "@/components/form
 import { buttonVariants } from "@/components/ui/button";
 import { toDateInput } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { useSinglishGuard } from "@/components/singlish-guard";
 
 type BatchValues = { id?: string; name: string; startDate: Date; endDate: Date | null; notes?: string | null };
 
@@ -16,10 +17,12 @@ export function BatchForm({ batch, defaults }: { batch?: BatchValues; defaults?:
   const e = state.errors ?? {};
   const t = useT();
   const f = t.batches.form;
+  const guard = useSinglishGuard();
   const v = batch ?? defaults;
 
   return (
-    <form action={formAction} className="grid gap-4 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guard.onSubmit} className="grid gap-4 sm:grid-cols-2">
+      {guard.dialog}
       {batch?.id && <input type="hidden" name="id" value={batch.id} />}
       <div className="sm:col-span-2">
         <FormMessage state={state} />

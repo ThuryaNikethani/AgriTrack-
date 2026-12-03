@@ -12,6 +12,7 @@ import { parseDateRange } from "@/lib/date-range";
 import { getCropStock } from "@/lib/sales";
 import { toNumber } from "@/lib/utils";
 import { getT } from "@/i18n/server";
+import { customerNameSuggestions } from "@/lib/suggestions";
 import { deleteSale } from "./actions";
 import { SaleForm } from "./sale-form";
 
@@ -36,13 +37,14 @@ export default async function SalesPage({
     ? (params.customer as CustomerTypeValue)
     : undefined;
 
-  const [sales, stock] = await Promise.all([
+  const [sales, stock, customers] = await Promise.all([
     prisma.sale.findMany({
       where: { saleDate: { gte: range.from, lte: range.to }, customerType: customer },
       orderBy: { saleDate: "desc" },
       include: { crop: { select: { id: true, name: true, variety: true, bedLocation: true } } },
     }),
     getCropStock(),
+    customerNameSuggestions(),
   ]);
 
   const total = (type?: CustomerTypeValue) =>
@@ -151,6 +153,7 @@ export default async function SalesPage({
           </CardHeader>
           <CardContent>
             <SaleForm
+              customers={customers}
               crops={inStock.map((s) => ({ id: s.cropId, label: cropLabel(s, t.locale), availableKg: s.availableKg }))}
             />
           </CardContent>

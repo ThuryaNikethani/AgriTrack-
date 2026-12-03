@@ -7,8 +7,16 @@ import { FormMessage, SubmitButton, initialActionState } from "@/components/form
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
 import { toDateInput } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { useSinglishGuard } from "@/components/singlish-guard";
+import { SuggestInput, type Suggestion } from "@/components/suggest-input";
 
-export function ExpenseForm({ crops }: { crops: { id: string; label: string }[] }) {
+export function ExpenseForm({
+  crops,
+  descriptions = [],
+}: {
+  crops: { id: string; label: string }[];
+  descriptions?: Suggestion[];
+}) {
   const [state, formAction] = useActionState(createExpense, initialActionState);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -17,9 +25,11 @@ export function ExpenseForm({ crops }: { crops: { id: string; label: string }[] 
   const e = state.errors ?? {};
   const t = useT();
   const f = t.expenses.form;
+  const guard = useSinglishGuard();
 
   return (
-    <form ref={ref} action={formAction} className="grid gap-3">
+    <form ref={ref} action={formAction} onSubmit={guard.onSubmit} className="grid gap-3">
+      {guard.dialog}
       <FormMessage state={state} />
       <Field label={f.date} htmlFor="exp-date" error={e.date}>
         <Input id="exp-date" name="date" type="date" defaultValue={toDateInput(new Date())} required />
@@ -34,7 +44,7 @@ export function ExpenseForm({ crops }: { crops: { id: string; label: string }[] 
         </Select>
       </Field>
       <Field label={f.description} htmlFor="exp-desc" error={e.description}>
-        <Textarea id="exp-desc" name="description" required />
+        <SuggestInput id="exp-desc" name="description" options={descriptions} required />
       </Field>
       <Field label={f.amount} htmlFor="exp-amount" error={e.amount}>
         <Input id="exp-amount" name="amount" type="number" step="0.01" min={0} required />

@@ -10,7 +10,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { addDays, toDateInput } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import { expectedKgPerHarvest, plannedHarvestCount } from "@/lib/harvest";
-import { DEFAULT_SEASON_DAYS, VEGETABLES, findVegetable, vegetableLabel } from "@/lib/vegetables";
+import { DEFAULT_SEASON_DAYS, cropName, findVegetable } from "@/lib/vegetables";
+import { SuggestInput, type Suggestion } from "@/components/suggest-input";
+import { useSinglishGuard } from "@/components/singlish-guard";
 
 const statuses = ["GROWING", "HARVESTING", "COMPLETED", "FAILED"] as const;
 
@@ -23,6 +25,9 @@ export type NewSeasonTemplate = {
 
 export type BatchOption = { id: string; label: string };
 
+/** Type-ahead lists for the crop form (see lib/suggestions). */
+export type CropFormSuggestions = { vegetables: Suggestion[]; varieties: Suggestion[]; beds: Suggestion[] };
+
 /** Select value that creates the next batch when the crop is saved (see crops/actions). */
 const NEW_BATCH = "new";
 
@@ -31,16 +36,19 @@ export function CropForm({
   template,
   batches = [],
   defaultBatchId,
+  suggestions = { vegetables: [], varieties: [], beds: [] },
 }: {
   crop?: Crop;
   template?: NewSeasonTemplate;
   batches?: BatchOption[];
   /** Pre-selected batch for a new crop ("new" = create the next batch). */
   defaultBatchId?: string;
+  suggestions?: CropFormSuggestions;
 }) {
   const [state, formAction] = useActionState(crop ? updateCrop : createCrop, initialActionState);
   const t = useT();
   const f = t.crops.form;
+  const guard = useSinglishGuard();
   const formRef = useRef<HTMLFormElement>(null);
   const e = state.errors ?? {};
   const d: Partial<Crop> | undefined = crop ?? template?.values;
@@ -94,7 +102,8 @@ export function CropForm({
   }
 
   return (
-    <form ref={formRef} action={formAction} onChange={updatePlan} className="grid gap-4 sm:grid-cols-2">
+    <form ref={formRef} action={formAction} onSubmit={guard.onSubmit} onChange={updatePlan} className="grid gap-4 sm:grid-cols-2">
+      {guard.dialog}
       {crop && <input type="hidden" name="id" value={crop.id} />}
       {template && (
         <div className="rounded-2xl border border-gold-300 bg-gold-50 p-4 text-sm sm:col-span-2">
@@ -122,21 +131,17 @@ export function CropForm({
         </Select>
       </Field>
       <Field label={f.vegetable} htmlFor="name" error={e.name}>
-        <Input
+        <SuggestInput
           id="name"
           name="name"
-          list="vegetable-list"
-          defaultValue={d?.name}
+          options={suggestions.vegetables}
+          defaultValue={d?.name ? cropName(d.name, t.locale) : undefined}
           placeholder={f.vegetablePlaceholder}
           onChange={() => autofill()}
+          onPick={() => autofill()}
           onBlur={() => autofill()}
           required
         />
-        <datalist id="vegetable-list">
-          {VEGETABLES.map((v) => (
-            <option key={v.name} value={v.name} label={vegetableLabel(v, t.locale)} />
-          ))}
-        </datalist>
       </Field>
       <Field label={f.scientificName} htmlFor="scientificName" error={e.scientificName}>
         <Input
@@ -144,14 +149,21 @@ export function CropForm({
           name="scientificName"
           defaultValue={d?.scientificName ?? ""}
           placeholder={f.scientificPlaceholder}
+          data-no-translit
           className="italic"
         />
       </Field>
       <Field label={f.variety} htmlFor="variety" error={e.variety}>
-        <Input id="variety" name="variety" defaultValue={d?.variety ?? ""} />
+        <SuggestInput id="variety" name="variety" options={suggestions.varieties} defaultValue={d?.variety ?? ""} />
       </Field>
       <Field label={f.bed} htmlFor="bedLocation" error={e.bedLocation}>
-        <Input id="bedLocation" name="bedLocation" defaultValue={d?.bedLocation ?? ""} placeholder={f.bedPlaceholder} />
+        <SuggestInput
+          id="bedLocation"
+          name="bedLocation"
+          options={suggestions.beds}
+          defaultValue={d?.bedLocation ?? ""}
+          placeholder={f.bedPlaceholder}
+        />
       </Field>
       <Field label={f.status} htmlFor="status" error={e.status}>
         <Select id="status" name="status" defaultValue={crop?.status ?? "GROWING"}>
