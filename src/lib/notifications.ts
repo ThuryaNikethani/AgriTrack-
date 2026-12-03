@@ -1,9 +1,23 @@
-import type { NotificationType } from "@prisma/client";
+import type { NotificationType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isPushConfigured, sendPush } from "@/lib/push";
 import { getTiming } from "@/lib/harvest";
 import { getStockStatus } from "@/lib/stock";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { cropName } from "@/lib/vegetables";
+import { LOCALES } from "@/i18n/config";
+import { dictionaries, type Dictionary } from "@/i18n/dictionaries";
+
+/** Values saved with an alert so its text can be shown in either language. */
+export type NotificationData = {
+  kind: "fertilizer" | "item" | "harvest";
+  name: string;
+  quantity?: number;
+  unit?: string;
+  reorderLevel?: number;
+  date?: string;
+  days?: number;
+  bed?: string | null;
+};
 
 type Candidate = {
   type: NotificationType;
@@ -11,7 +25,34 @@ type Candidate = {
   message: string;
   link: string;
   dedupeKey: string;
+  data: NotificationData;
 };
+
+type AlertLike = { type: NotificationType; title: string; message: string; data?: Prisma.JsonValue | null };
+
+/** Title and message of an alert in the given language (older alerts without data keep their saved text). */
+export function renderNotification(n: AlertLike, t: Dictionary): { title: string; message: string } {
+  const d = n.data as NotificationData | null | undefined;
+  if (!d || typeof d !== "object" || !("kind" in d)) return { title: n.title, message: n.message };
+  const m = t.notifications;
+  const num = (v?: number) => t.fmt.number(v ?? 0);
+  if (d.kind === "harvest") {
+    const crop = cropName(d.name, t.locale);
+    const date = t.fmt.date(d.date);
+    return n.type === "HARVEST_OVERDUE"
+      ? { title: m.overdueTitle(crop), message: m.overdueMessage(crop, d.bed ?? null, date, d.days ?? 0) }
+      : { title: m.dueTitle(crop, d.days ?? 0), message: m.dueMessage(crop, d.bed ?? null, date) };
+  }
+  const unit = d.unit ?? "";
+  if (n.type === "OUT_OF_STOCK") {
+    return {
+      title: m.outTitle(d.name),
+      message: d.kind === "fertilizer" ? m.outFertilizer(d.name) : m.outItem(d.name),
+    };
+  }
+  const low = d.kind === "fertilizer" ? m.lowFertilizer : m.lowItem;
+  return { title: m.lowTitle(d.name), message: low(num(d.quantity), unit, num(d.reorderLevel)) };
+}
 
 /** Builds the list of alerts that should currently be active. */
 async function buildCandidates(): Promise<Candidate[]> {
@@ -24,67 +65,61 @@ async function buildCandidates(): Promise<Candidate[]> {
     }),
   ]);
 
+  const en = dictionaries.en;
   const candidates: Candidate[] = [];
+  const add = (c: Omit<Candidate, "title" | "message">) => {
+    // English text is kept in the row as well (e-mails and older screens use it).
+    const { title, message } = renderNotification({ ...c, title: "", message: "", data: c.data }, en);
+    candidates.push({ ...c, title, message });
+  };
 
   for (const f of fertilizers) {
     const status = getStockStatus(f.currentStock, f.reorderLevel);
     if (status === "OK") continue;
-    candidates.push({
+    add({
       type: status === "OUT" ? "OUT_OF_STOCK" : "LOW_STOCK",
-      title: status === "OUT" ? `${f.name} is out of stock` : `${f.name} is running low`,
-      message:
-        status === "OUT"
-          ? `No ${f.name} left. Please purchase more fertilizer.`
-          : `Only ${formatNumber(f.currentStock)} ${f.unit} left (reorder level ${formatNumber(f.reorderLevel)} ${f.unit}). Please reorder.`,
       link: `/fertilizers/${f.id}`,
       dedupeKey: `${status}:fertilizer:${f.id}`,
+      data: { kind: "fertilizer", name: f.name, quantity: f.currentStock, unit: f.unit, reorderLevel: f.reorderLevel },
     });
   }
 
   for (const i of items) {
     const status = getStockStatus(i.quantity, i.reorderLevel);
     if (status === "OK") continue;
-    candidates.push({
+    add({
       type: status === "OUT" ? "OUT_OF_STOCK" : "LOW_STOCK",
-      title: status === "OUT" ? `${i.name} is out of stock` : `${i.name} is running low`,
-      message:
-        status === "OUT"
-          ? `No ${i.name} left in inventory.`
-          : `Only ${formatNumber(i.quantity)} ${i.unit} left (reorder level ${formatNumber(i.reorderLevel)} ${i.unit}).`,
       link: "/inventory",
       dedupeKey: `${status}:item:${i.id}`,
+      data: { kind: "item", name: i.name, quantity: i.quantity, unit: i.unit, reorderLevel: i.reorderLevel },
     });
   }
 
   for (const h of pendingHarvests) {
     if (h.crop.status === "COMPLETED" || h.crop.status === "FAILED") continue;
     const { status, days } = getTiming(h);
-    const where = h.crop.bedLocation ? ` (${h.crop.bedLocation})` : "";
-    if (status === "OVERDUE") {
-      candidates.push({
-        type: "HARVEST_OVERDUE",
-        title: `${h.crop.name} harvest is overdue`,
-        message: `${h.crop.name}${where} was scheduled for ${formatDate(h.scheduledDate)} - ${days} day(s) late.`,
-        link: `/harvests/${h.id}/record`,
-        dedupeKey: `HARVEST_OVERDUE:${h.id}`,
-      });
-    } else if (status === "DUE_SOON") {
-      candidates.push({
-        type: "HARVEST_DUE",
-        title: days === 0 ? `${h.crop.name} harvest is due today` : `${h.crop.name} harvest due in ${days} day(s)`,
-        message: `${h.crop.name}${where} is scheduled for harvest on ${formatDate(h.scheduledDate)}.`,
-        link: `/harvests/${h.id}/record`,
-        dedupeKey: `HARVEST_DUE:${h.id}`,
-      });
-    }
+    if (status !== "OVERDUE" && status !== "DUE_SOON") continue;
+    add({
+      type: status === "OVERDUE" ? "HARVEST_OVERDUE" : "HARVEST_DUE",
+      link: `/harvests/${h.id}/record`,
+      dedupeKey: `${status === "OVERDUE" ? "HARVEST_OVERDUE" : "HARVEST_DUE"}:${h.id}`,
+      data: {
+        kind: "harvest",
+        name: h.crop.name,
+        bed: h.crop.bedLocation,
+        date: h.scheduledDate.toISOString(),
+        days,
+      },
+    });
   }
 
   return candidates;
 }
 
 /**
- * Creates notifications for new alert conditions and removes the ones that
- * are no longer true (e.g. stock was refilled or the harvest was recorded).
+ * Creates notifications for new alert conditions, refreshes the details of
+ * existing ones (e.g. the stock left) and removes the ones that are no longer
+ * true (e.g. stock was refilled or the harvest was recorded).
  */
 export async function syncNotifications() {
   const candidates = await buildCandidates();
@@ -94,10 +129,20 @@ export async function syncNotifications() {
 
   const existing = await prisma.notification.findMany({
     where: { dedupeKey: { in: keys } },
-    select: { dedupeKey: true },
+    select: { dedupeKey: true, title: true, message: true, data: true },
   });
-  const existingKeys = new Set(existing.map((e) => e.dedupeKey));
-  const fresh = candidates.filter((c) => !existingKeys.has(c.dedupeKey));
+  const byKey = new Map(existing.map((e) => [e.dedupeKey, e]));
+  const fresh = candidates.filter((c) => !byKey.has(c.dedupeKey));
+
+  for (const c of candidates) {
+    const old = byKey.get(c.dedupeKey);
+    if (old && (old.message !== c.message || old.title !== c.title || JSON.stringify(old.data) !== JSON.stringify(c.data))) {
+      await prisma.notification.update({
+        where: { dedupeKey: c.dedupeKey },
+        data: { title: c.title, message: c.message, data: c.data },
+      });
+    }
+  }
 
   if (fresh.length > 0) {
     await prisma.notification.createMany({ data: fresh, skipDuplicates: true });
@@ -110,9 +155,9 @@ export async function syncNotifications() {
 const MAX_INDIVIDUAL_PUSHES = 3;
 
 /**
- * Sends alerts that have not been pushed yet to every registered phone.
- * Each alert is claimed (pushed = true) before sending, so two syncs running
- * at the same time never send the same alert twice.
+ * Sends alerts that have not been pushed yet to every registered phone, in
+ * each user's chosen language. Each alert is claimed (pushed = true) before
+ * sending, so two syncs running at the same time never send the same alert twice.
  */
 async function pushNewNotifications(): Promise<number> {
   const pending = await prisma.notification.findMany({
@@ -126,18 +171,25 @@ async function pushNewNotifications(): Promise<number> {
   }
   if (claimed.length === 0 || !isPushConfigured()) return 0;
 
-  if (claimed.length <= MAX_INDIVIDUAL_PUSHES) {
-    for (const n of claimed) {
-      await sendPush({ title: n.title, body: n.message, url: n.link ?? "/notifications", tag: n.dedupeKey });
+  for (const locale of LOCALES) {
+    const t = dictionaries[locale];
+    const texts = claimed.map((n) => ({ n, ...renderNotification(n, t) }));
+    if (texts.length <= MAX_INDIVIDUAL_PUSHES) {
+      for (const { n, title, message } of texts) {
+        await sendPush({ title, body: message, url: n.link ?? "/notifications", tag: n.dedupeKey }, { locale });
+      }
+    } else {
+      const titles = texts.slice(0, 3).map((x) => x.title);
+      await sendPush(
+        {
+          title: t.notifications.summaryTitle(texts.length),
+          body: `${titles.join(" · ")}${texts.length > 3 ? t.notifications.andMore(texts.length - 3) : ""}`,
+          url: "/notifications",
+          tag: "agritrack-summary",
+        },
+        { locale },
+      );
     }
-  } else {
-    const titles = claimed.slice(0, 3).map((n) => n.title);
-    await sendPush({
-      title: `AgriTrack: ${claimed.length} new alerts`,
-      body: `${titles.join(" · ")}${claimed.length > 3 ? ` and ${claimed.length - 3} more` : ""}`,
-      url: "/notifications",
-      tag: "agritrack-summary",
-    });
   }
   return claimed.length;
 }

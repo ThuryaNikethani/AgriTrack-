@@ -22,14 +22,15 @@ export function isPushConfigured(): boolean {
 }
 
 /**
- * Sends a notification to every registered phone / browser (optionally only one user's).
+ * Sends a notification to every registered phone / browser (optionally only one
+ * user's, or only users who chose a given language).
  * Subscriptions the push service reports as gone (404 / 410) are removed.
  */
-export async function sendPush(payload: PushPayload, options: { userId?: string } = {}) {
+export async function sendPush(payload: PushPayload, options: { userId?: string; locale?: string } = {}) {
   if (!isPushConfigured()) return { sent: 0, failed: 0 };
 
   const subs = await prisma.pushSubscription.findMany({
-    where: { userId: options.userId, user: { active: true } },
+    where: { userId: options.userId, user: { active: true, locale: options.locale } },
   });
 
   let sent = 0;
