@@ -72,6 +72,8 @@ export async function recordHarvest(_prev: ActionState, formData: FormData): Pro
   if (!parsed.success) return parsed.state;
 
   const { id, ...data } = parsed.data;
+  const soldError = await soldQuantityError(id, data.actualQuantityKg);
+  if (soldError) return soldError;
   // Photos are checked first, so nothing is changed if one cannot be saved.
   const photoError = await addHarvestPhotos(id, photoFiles(formData));
   if (photoError) return photoErrorState(photoError);
@@ -89,6 +91,34 @@ export async function deleteHarvest(formData: FormData) {
   await removeCloudPhotos({ harvestId: id });
   const harvest = await prisma.harvest.delete({ where: { id } });
   revalidateHarvestPages(harvest.cropId);
+}
+
+/**
+ * A harvest cannot be changed to less than what was already sold from it, and a
+ * crop's harvests cannot add up to less than what was sold from the crop.
+ */
+async function soldQuantityError(harvestId: string, newKg: number): Promise<ActionState | null> {
+  const harvest = await prisma.harvest.findUnique({
+    where: { id: harvestId },
+    select: { cropId: true, sales: { select: { quantityKg: true } } },
+  });
+  if (!harvest) return null;
+  const t = await getT();
+  const m = t.harvests.soldCheck;
+  const kg = (n: number) => t.fmt.number(n, 3);
+  const soldHere = harvest.sales.reduce((s, x) => s + x.quantityKg, 0);
+  if (newKg + 1e-9 < soldHere) {
+    return { ok: false, message: m.harvest(kg(soldHere)), errors: { actualQuantityKg: [m.field] } };
+  }
+  const [others, sold] = await Promise.all([
+    prisma.harvest.aggregate({ where: { cropId: harvest.cropId, id: { not: harvestId } }, _sum: { actualQuantityKg: true } }),
+    prisma.sale.aggregate({ where: { cropId: harvest.cropId }, _sum: { quantityKg: true } }),
+  ]);
+  const cropSold = sold._sum.quantityKg ?? 0;
+  if ((others._sum.actualQuantityKg ?? 0) + newKg + 1e-9 < cropSold) {
+    return { ok: false, message: m.crop(kg(cropSold)), errors: { actualQuantityKg: [m.field] } };
+  }
+  return null;
 }
 
 /** A crop moves from GROWING to HARVESTING once its first harvest is recorded. */

@@ -52,6 +52,12 @@ export const harvests = messages({
     quantityHarvested: "Quantity harvested (kg)",
     record: "Record harvest",
   },
+  soldCheck: {
+    harvest: (kg: string) =>
+      `${kg} kg of this harvest is already sold, so the harvested quantity cannot be less than that.`,
+    crop: (kg: string) => `${kg} kg of this crop is already sold, so its harvests cannot add up to less than that.`,
+    field: "Less than what is already sold",
+  },
   photos: {
     title: "Harvest photos",
     label: "Photos",
@@ -119,6 +125,11 @@ export const harvests = messages({
     harvestedOn: "නෙළූ දිනය",
     quantityHarvested: "නෙළූ ප්‍රමාණය (kg)",
     record: "අස්වැන්න සටහන් කරන්න",
+  },
+  soldCheck: {
+    harvest: (kg: string) => `මෙම අස්වැන්නෙන් kg ${kg}ක් දැනටමත් විකුණා ඇති බැවින්, නෙළූ ප්‍රමාණය ඊට වඩා අඩු විය නොහැක.`,
+    crop: (kg: string) => `මෙම බෝගයෙන් kg ${kg}ක් දැනටමත් විකුණා ඇති බැවින්, එහි අස්වනු එකතුව ඊට වඩා අඩු විය නොහැක.`,
+    field: "විකුණූ ප්‍රමාණයට වඩා අඩුයි",
   },
   photos: {
     title: "අස්වනු ඡායාරූප",
