@@ -290,7 +290,7 @@ export default async function DashboardPage() {
                           {cropName(s.crop.name, t.locale)} - {formatKg(s.quantityKg)}
                         </p>
                         <p className="text-xs text-gray-500">
-                          {formatDate(s.saleDate)} - {t.common.customerType[s.customerType]}
+                          {formatDate(s.saleDate)} - {s.customerName ?? t.common.customerType[s.customerType]}
                         </p>
                       </div>
                     </div>

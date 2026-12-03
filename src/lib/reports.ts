@@ -15,6 +15,7 @@ import { REPORT_LABELS_SI } from "@/i18n/messages/reports";
 import { formatLkr, type Report, type ReportColumn, type ReportRow } from "@/lib/report-format";
 import { matchPreset } from "@/lib/report-periods";
 import { getBatchSummaries, type BatchCropRow } from "@/lib/batches";
+import { saleBalance } from "@/lib/customers";
 
 /** Sidebar module each report belongs to (used to group reports and to show them on each page). */
 export const REPORT_MODULES = [
@@ -307,23 +308,32 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
     case "sales": {
       const sales = await prisma.sale.findMany({
         where: { saleDate: dates, cropId: cropFilter, customerType: customer },
-        include: { crop: true },
+        include: { crop: true, customer: { select: { name: true } }, payments: { select: { amount: true } } },
         orderBy: { saleDate: "asc" },
       });
-      const rows: ReportRow[] = sales.map((s) => ({
-        date: s.saleDate.toISOString(),
-        crop: label(s.crop),
-        quantity: s.quantityKg,
-        unitPrice: toNumber(s.unitPrice),
-        total: toNumber(s.totalAmount),
-        customer: t.common.customerType[s.customerType] + (s.customerName ? ` (${s.customerName})` : ""),
-      }));
+      const rows: ReportRow[] = sales.map((s) => {
+        const b = saleBalance(s);
+        return {
+          date: s.saleDate.toISOString(),
+          crop: label(s.crop),
+          customer: `${s.customer.name} (${t.common.customerTypeShort[s.customerType]})`,
+          quantity: s.quantityKg,
+          unitPrice: toNumber(s.unitPrice),
+          total: b.total,
+          paid: b.paid,
+          balance: b.balance,
+          status: t.customers.status[b.status],
+          _highlight: b.status === "UNPAID" ? "danger" : b.status === "PARTLY_PAID" ? "warning" : null,
+        };
+      });
       const byType = (t: string) =>
         sales.filter((s) => s.customerType === t).reduce((a, s) => a + toNumber(s.totalAmount), 0);
       return {
         ...base,
         summary: [
           { label: L("Total revenue"), value: formatLkr(sum(rows, "total")) },
+          { label: L("Received"), value: formatLkr(sum(rows, "paid")) },
+          { label: L("To collect"), value: formatLkr(sum(rows, "balance")) },
           { label: L("Quantity sold"), value: `${sum(rows, "quantity").toFixed(2)} kg` },
           { label: L("Villa"), value: formatLkr(byType("VILLA")) },
           { label: L("Tea Factory"), value: formatLkr(byType("TEA_FACTORY")) },
@@ -334,15 +344,25 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
             columns: [
               { key: "date", header: L("Date"), format: "date" },
               { key: "crop", header: L("Vegetable") },
+              { key: "customer", header: L("Customer") },
               { key: "quantity", header: L("Quantity"), format: "kg" },
               { key: "unitPrice", header: L("Unit price"), format: "currency" },
               { key: "total", header: L("Total"), format: "currency" },
-              { key: "customer", header: L("Sold to") },
+              { key: "paid", header: L("Paid"), format: "currency" },
+              { key: "balance", header: L("Balance"), format: "currency" },
+              { key: "status", header: L("Status") },
             ],
             rows,
-            totals: { date: L("Total"), quantity: sum(rows, "quantity"), total: sum(rows, "total") },
+            totals: {
+              date: L("Total"),
+              quantity: sum(rows, "quantity"),
+              total: sum(rows, "total"),
+              paid: sum(rows, "paid"),
+              balance: sum(rows, "balance"),
+            },
           },
         ],
+        notes: [L("Highlighted sales are unpaid (red) or partly paid (yellow).")],
       };
     }
 

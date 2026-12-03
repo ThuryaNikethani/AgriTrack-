@@ -1,5 +1,6 @@
 import {
   Bell,
+  Contact,
   Boxes,
   FileBarChart,
   FlaskConical,
@@ -23,6 +24,7 @@ export type NavHref =
   | "/fertilizers"
   | "/inventory"
   | "/sales"
+  | "/customers"
   | "/expenses"
   | "/finance"
   | "/reports"
@@ -50,6 +52,7 @@ export const navItems: NavItem[] = [
   { href: "/fertilizers", label: "Fertilizers", icon: FlaskConical, group: "Cultivation" },
   { href: "/inventory", label: "Inventory", icon: Boxes, group: "Cultivation" },
   { href: "/sales", label: "Sales", icon: HandCoins, group: "Business" },
+  { href: "/customers", label: "Customers", icon: Contact, group: "Business" },
   { href: "/expenses", label: "Expenses", icon: Receipt, group: "Business" },
   { href: "/finance", label: "Finance", icon: LineChart, group: "Business" },
   { href: "/reports", label: "Reports", icon: FileBarChart, group: "Business" },

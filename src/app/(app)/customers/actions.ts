@@ -1,0 +1,90 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
+import { allocateCustomerPayment, getCustomerSummaries } from "@/lib/customers";
+import { parseForm, zDate, zOptionalText, zPositive } from "@/lib/forms";
+import type { ActionState } from "@/components/form-helpers";
+import { getT } from "@/i18n/server";
+
+const customerSchema = z.object({
+  name: z.string({ required_error: "Name is required" }).min(1).max(100),
+  type: z.enum(["VILLA", "TEA_FACTORY", "EXTERNAL"]).default("EXTERNAL"),
+  phone: z.string().max(30).optional(),
+  notes: zOptionalText,
+  active: z.literal("on").optional(),
+});
+
+function revalidateCustomers(id?: string) {
+  revalidatePath("/customers");
+  revalidatePath("/sales");
+  if (id) revalidatePath(`/customers/${id}`);
+}
+
+export async function createCustomer(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const parsed = await parseForm(customerSchema, formData);
+  if (!parsed.success) return parsed.state;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { active: _active, ...data } = parsed.data;
+  const customer = await prisma.customer.create({ data: { ...data, phone: data.phone || null } });
+  revalidateCustomers();
+  redirect(`/customers/${customer.id}`);
+}
+
+export async function updateCustomer(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const id = String(formData.get("id") ?? "");
+  const parsed = await parseForm(customerSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const { active, ...data } = parsed.data;
+  await prisma.customer.update({ where: { id }, data: { ...data, phone: data.phone || null, active: active === "on" } });
+  // Keep the copied name / type on the customer's sales up to date.
+  await prisma.sale.updateMany({ where: { customerId: id }, data: { customerName: data.name, customerType: data.type } });
+  revalidateCustomers(id);
+  return { ok: true, message: (await getT()).customers.form.saved };
+}
+
+/** Deletes a customer with no purchases; one with purchases is made inactive instead. */
+export async function deleteCustomer(formData: FormData) {
+  await requireUser();
+  const id = String(formData.get("id") ?? "");
+  const sales = await prisma.sale.count({ where: { customerId: id } });
+  if (sales > 0) {
+    await prisma.customer.update({ where: { id }, data: { active: false } });
+  } else {
+    await prisma.customer.delete({ where: { id } });
+  }
+  revalidateCustomers(id);
+  redirect("/customers");
+}
+
+const paymentSchema = z.object({
+  customerId: z.string().min(1),
+  date: zDate,
+  amount: zPositive,
+  method: z.enum(["CASH", "BANK_TRANSFER", "CHEQUE", "OTHER"]).default("CASH"),
+  note: zOptionalText,
+});
+
+/** A payment from a customer, used for their oldest unpaid purchases first. */
+export async function recordCustomerPayment(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const parsed = await parseForm(paymentSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const t = await getT();
+  const p = t.customers.payment;
+  const [summary] = await getCustomerSummaries({ id: parsed.data.customerId });
+  if (!summary || summary.balance <= 0) return { ok: false, message: p.nothingDue };
+  const left = await allocateCustomerPayment(parsed.data);
+  if (left > 0) {
+    const msg = p.tooMuch(t.fmt.currency(summary.balance));
+    return { ok: false, message: msg, errors: { amount: [msg] } };
+  }
+  revalidateCustomers(parsed.data.customerId);
+  revalidatePath("/dashboard");
+  return { ok: true, message: p.recorded };
+}

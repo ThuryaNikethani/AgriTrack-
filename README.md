@@ -21,7 +21,8 @@ AgriTrack keeps crops, batches, harvests, fertilizer, inventory, sales, expenses
 - **New Seasons & Crop Rotation** – *Start new season* replants a bed with the same or a different vegetable and keeps the previous cycle as history
 - **Harvest Tracking** – Compares scheduled and actual harvest dates and quantities, highlights overdue, late or below-target harvests, and keeps up to 6 photos of each harvest
 - **Fertilizer & Inventory** – Records usage per crop, restocking (saved as an expense automatically), stock levels and reorder alerts
-- **Sales & Expenses** – Sales to the Villa, the Tea Factory or outside customers, and costs by category and crop
+- **Sales, Customers & Payments** – Each sale records the customer, how much they took and from which harvest. Payments can be made in parts (cash, bank transfer, cheque), and each customer shows what they bought, paid and still owe
+- **Expenses** – Costs by category and crop
 - **Financial Analytics** – Daily, monthly and annual profit or loss, revenue by customer, and profit per crop
 - **Reports** – 14 reports, including a Batch Summary, with quick periods (Today … Last year) and filters by batch and crop. Print them on the company letterhead or download as **PDF** or **Excel**
 - **Notifications** – In-app alerts, **phone push notifications** (also on a locked phone) and optional email

@@ -205,6 +205,12 @@ export const REPORT_LABELS_SI: Record<string, string> = {
   "Highlighted rows: overdue, late or below the expected quantity.":
     "වර්ණ ගැන්වූ පේළි: ප්‍රමාද වූ හෝ අපේක්ෂිත ප්‍රමාණයට අඩු අස්වනු.",
   "Total revenue": "මුළු ආදායම",
+  Received: "ලැබුණු මුදල",
+  "To collect": "අය කර ගත යුතු",
+  Paid: "ගෙවූ",
+  Balance: "ශේෂය",
+  "Highlighted sales are unpaid (red) or partly paid (yellow).":
+    "වර්ණ ගැන්වූ විකුණුම් ගෙවා නැත (රතු) හෝ කොටසක් ගෙවා ඇත (කහ).",
   "Quantity sold": "විකුණූ ප්‍රමාණය",
   Villa: "විලාව",
   "Tea Factory": "තේ කර්මාන්තශාලාව",
