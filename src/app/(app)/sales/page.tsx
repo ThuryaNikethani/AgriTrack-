@@ -9,12 +9,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { cropLabel } from "@/lib/crops";
 import { parseDateRange } from "@/lib/date-range";
-import { customerTypeLabel, getCropStock } from "@/lib/sales";
-import { formatCurrency, formatDate, formatKg, toNumber } from "@/lib/utils";
+import { getCropStock } from "@/lib/sales";
+import { toNumber } from "@/lib/utils";
+import { getT } from "@/i18n/server";
 import { deleteSale } from "./actions";
 import { SaleForm } from "./sale-form";
 
-export const metadata = { title: "Sales" };
+export async function generateMetadata() {
+  return { title: (await getT()).sales.shortTitle };
+}
 
 const CUSTOMER_TYPES = ["VILLA", "TEA_FACTORY", "EXTERNAL"] as const;
 type CustomerTypeValue = (typeof CUSTOMER_TYPES)[number];
@@ -26,6 +29,9 @@ export default async function SalesPage({
 }) {
   const params = await searchParams;
   const range = parseDateRange(params);
+  const t = await getT();
+  const c = t.sales;
+  const { currency: formatCurrency, date: formatDate, kg: formatKg } = t.fmt;
   const customer = CUSTOMER_TYPES.includes(params.customer as CustomerTypeValue)
     ? (params.customer as CustomerTypeValue)
     : undefined;
@@ -47,47 +53,48 @@ export default async function SalesPage({
   return (
     <>
       <PageHeader
-        title="Sales & Revenue"
-        description="Harvested vegetables sold to the Villa, the Tea Factory and external customers."      />
+        title={c.title}
+        description={c.description}
+      />
 
       <DateRangeFilter
         from={range.fromInput}
         to={range.toInput}
         select={{
           name: "customer",
-          label: "Sold to",
+          label: c.soldTo,
           value: customer,
-          options: CUSTOMER_TYPES.map((t) => ({ value: t, label: customerTypeLabel[t] })),
+          options: CUSTOMER_TYPES.map((type) => ({ value: type, label: t.common.customerType[type] })),
         }}
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total revenue" value={formatCurrency(total())} hint={`${formatKg(totalKg)} sold`} icon={Wallet} />
-        <StatCard label="Villa" value={formatCurrency(total("VILLA"))} icon={Building2} tone="sky" />
-        <StatCard label="Tea Factory" value={formatCurrency(total("TEA_FACTORY"))} icon={Factory} tone="gray" />
-        <StatCard label="External customers" value={formatCurrency(total("EXTERNAL"))} icon={Store} tone="amber" />
+        <StatCard label={c.stats.total} value={formatCurrency(total())} hint={c.stats.soldKg(formatKg(totalKg))} icon={Wallet} />
+        <StatCard label={c.stats.villa} value={formatCurrency(total("VILLA"))} icon={Building2} tone="sky" />
+        <StatCard label={c.stats.teaFactory} value={formatCurrency(total("TEA_FACTORY"))} icon={Factory} tone="gray" />
+        <StatCard label={c.stats.external} value={formatCurrency(total("EXTERNAL"))} icon={Store} tone="amber" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>Sales</CardTitle>
+              <CardTitle>{c.listTitle}</CardTitle>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>Date</TH>
-                  <TH>Vegetable</TH>
-                  <TH className="text-right">Quantity</TH>
-                  <TH className="text-right">Unit price</TH>
-                  <TH className="text-right">Total</TH>
-                  <TH>Sold to</TH>
+                  <TH>{c.cols.date}</TH>
+                  <TH>{c.cols.vegetable}</TH>
+                  <TH className="text-right">{c.cols.quantity}</TH>
+                  <TH className="text-right">{c.cols.unitPrice}</TH>
+                  <TH className="text-right">{c.cols.total}</TH>
+                  <TH>{c.cols.soldTo}</TH>
                   <TH />
                 </tr>
               </THead>
               <TBody>
-                {sales.length === 0 && <EmptyRow colSpan={7} message="No sales in this period." />}
+                {sales.length === 0 && <EmptyRow colSpan={7} message={c.empty} />}
                 {sales.map((s) => (
                   <TR key={s.id}>
                     <TD>{formatDate(s.saleDate)}</TD>
@@ -98,11 +105,11 @@ export default async function SalesPage({
                     <TD className="text-right">{formatCurrency(s.unitPrice)}</TD>
                     <TD className="text-right font-medium">{formatCurrency(s.totalAmount)}</TD>
                     <TD>
-                      {customerTypeLabel[s.customerType]}
+                      {t.common.customerType[s.customerType]}
                       {s.customerName && <span className="ml-1 text-xs text-gray-500">({s.customerName})</span>}
                     </TD>
                     <TD>
-                      <DeleteButton action={deleteSale} id={s.id} confirmText="Delete this sale?" />
+                      <DeleteButton action={deleteSale} id={s.id} confirmText={c.deleteConfirm} />
                     </TD>
                   </TR>
                 ))}
@@ -112,22 +119,22 @@ export default async function SalesPage({
 
           <Card>
             <CardHeader>
-              <CardTitle>Harvest stock (harvested vs sold)</CardTitle>
+              <CardTitle>{c.stockTitle}</CardTitle>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>Crop</TH>
-                  <TH className="text-right">Harvested</TH>
-                  <TH className="text-right">Sold</TH>
-                  <TH className="text-right">Remaining</TH>
+                  <TH>{c.cols.crop}</TH>
+                  <TH className="text-right">{c.cols.harvested}</TH>
+                  <TH className="text-right">{c.cols.sold}</TH>
+                  <TH className="text-right">{c.cols.remaining}</TH>
                 </tr>
               </THead>
               <TBody>
-                {inStock.length === 0 && <EmptyRow colSpan={4} message="No harvests recorded yet." />}
+                {inStock.length === 0 && <EmptyRow colSpan={4} message={c.stockEmpty} />}
                 {inStock.map((s) => (
                   <TR key={s.cropId}>
-                    <TD>{cropLabel(s)}</TD>
+                    <TD>{cropLabel(s, t.locale)}</TD>
                     <TD className="text-right">{formatKg(s.harvestedKg)}</TD>
                     <TD className="text-right">{formatKg(s.soldKg)}</TD>
                     <TD className="text-right font-medium">{formatKg(s.availableKg)}</TD>
@@ -140,11 +147,11 @@ export default async function SalesPage({
 
         <Card className="h-fit">
           <CardHeader>
-            <CardTitle>Record sale</CardTitle>
+            <CardTitle>{c.recordTitle}</CardTitle>
           </CardHeader>
           <CardContent>
             <SaleForm
-              crops={inStock.map((s) => ({ id: s.cropId, label: cropLabel(s), availableKg: s.availableKg }))}
+              crops={inStock.map((s) => ({ id: s.cropId, label: cropLabel(s, t.locale), availableKg: s.availableKg }))}
             />
           </CardContent>
         </Card>

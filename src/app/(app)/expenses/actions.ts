@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { parseForm, zDate, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
+import { getT } from "@/i18n/server";
 
 const expenseSchema = z.object({
   date: zDate,
@@ -25,7 +26,7 @@ export async function createExpense(_prev: ActionState, formData: FormData): Pro
   revalidatePath("/expenses");
   if (parsed.data.cropId) revalidatePath(`/crops/${parsed.data.cropId}`);
   revalidatePath("/dashboard");
-  return { ok: true, message: "Expense recorded." };
+  return { ok: true, message: (await getT()).expenses.messages.recorded };
 }
 
 export async function deleteExpense(formData: FormData) {

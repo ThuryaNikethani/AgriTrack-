@@ -4,7 +4,8 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { createSale } from "./actions";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
-import { formatCurrency, toDateInput } from "@/lib/utils";
+import { toDateInput } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 
 type CropOption = { id: string; label: string; availableKg: number };
 
@@ -15,6 +16,8 @@ export function SaleForm({ crops }: { crops: CropOption[] }) {
   const [unit, setUnit] = useState<"KG" | "G">("KG");
   const [price, setPrice] = useState("");
   const [cropId, setCropId] = useState("");
+  const t = useT();
+  const f = t.sales.form;
 
   useEffect(() => {
     if (state.ok) {
@@ -33,23 +36,23 @@ export function SaleForm({ crops }: { crops: CropOption[] }) {
   return (
     <form ref={ref} action={formAction} className="grid gap-3">
       <FormMessage state={state} />
-      <Field label="Vegetable / crop" htmlFor="sale-crop" error={e.cropId}>
+      <Field label={f.crop} htmlFor="sale-crop" error={e.cropId}>
         <Select id="sale-crop" name="cropId" value={cropId} onChange={(ev) => setCropId(ev.target.value)} required>
           <option value="" disabled>
-            Select a crop
+            {f.selectCrop}
           </option>
           {crops.map((c) => (
             <option key={c.id} value={c.id} disabled={c.availableKg <= 0}>
-              {c.label} - {c.availableKg} kg available
+              {f.available(c.label, t.fmt.number(c.availableKg, 3))}
             </option>
           ))}
         </Select>
       </Field>
-      <Field label="Sale date" htmlFor="sale-date" error={e.saleDate}>
+      <Field label={f.date} htmlFor="sale-date" error={e.saleDate}>
         <Input id="sale-date" name="saleDate" type="date" defaultValue={toDateInput(new Date())} required />
       </Field>
       <div className="grid grid-cols-3 gap-3">
-        <Field label="Quantity" htmlFor="sale-qty" error={e.quantity} className="col-span-2">
+        <Field label={f.quantity} htmlFor="sale-qty" error={e.quantity} className="col-span-2">
           <Input
             id="sale-qty"
             name="quantity"
@@ -61,7 +64,7 @@ export function SaleForm({ crops }: { crops: CropOption[] }) {
             required
           />
         </Field>
-        <Field label="Unit" htmlFor="sale-unit">
+        <Field label={f.unit} htmlFor="sale-unit">
           <Select
             id="sale-unit"
             name="quantityUnit"
@@ -74,9 +77,9 @@ export function SaleForm({ crops }: { crops: CropOption[] }) {
         </Field>
       </div>
       {selected && qtyKg > selected.availableKg && (
-        <p className="text-xs text-red-600">Only {selected.availableKg} kg available.</p>
+        <p className="text-xs text-red-600">{f.onlyAvailable(t.fmt.number(selected.availableKg, 3))}</p>
       )}
-      <Field label="Unit price (LKR per kg)" htmlFor="sale-price" error={e.unitPrice}>
+      <Field label={f.unitPrice} htmlFor="sale-price" error={e.unitPrice}>
         <Input
           id="sale-price"
           name="unitPrice"
@@ -89,22 +92,22 @@ export function SaleForm({ crops }: { crops: CropOption[] }) {
         />
       </Field>
       <div className="rounded-md bg-green-50 px-3 py-2 text-sm">
-        Total: <strong>{formatCurrency(total)}</strong>
+        {f.total}: <strong>{t.fmt.currency(total)}</strong>
       </div>
-      <Field label="Sold to" htmlFor="sale-customer" error={e.customerType}>
+      <Field label={f.soldTo} htmlFor="sale-customer" error={e.customerType}>
         <Select id="sale-customer" name="customerType" defaultValue="VILLA">
-          <option value="VILLA">Kurunduwatta Villa</option>
-          <option value="TEA_FACTORY">Tea Factory</option>
-          <option value="EXTERNAL">External customer</option>
+          <option value="VILLA">{t.common.customerType.VILLA}</option>
+          <option value="TEA_FACTORY">{t.common.customerType.TEA_FACTORY}</option>
+          <option value="EXTERNAL">{t.common.customerType.EXTERNAL}</option>
         </Select>
       </Field>
-      <Field label="Customer name (optional)" htmlFor="sale-name" error={e.customerName}>
+      <Field label={f.customerName} htmlFor="sale-name" error={e.customerName}>
         <Input id="sale-name" name="customerName" />
       </Field>
-      <Field label="Notes" htmlFor="sale-notes" error={e.notes}>
+      <Field label={f.notes} htmlFor="sale-notes" error={e.notes}>
         <Textarea id="sale-notes" name="notes" />
       </Field>
-      <SubmitButton>Record sale</SubmitButton>
+      <SubmitButton>{f.record}</SubmitButton>
     </form>
   );
 }

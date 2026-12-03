@@ -11,14 +11,18 @@ import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table
 import { cropLabel } from "@/lib/crops";
 import { parseDateRange } from "@/lib/date-range";
 import { getCropProfitability, getFinancialSummary, getPeriodSeries, type Granularity } from "@/lib/finance";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { cropName } from "@/lib/vegetables";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "Financial Analytics" };
+export async function generateMetadata() {
+  return { title: (await getT()).finance.title };
+}
 
-const VIEWS: Record<Granularity, { label: string; defaultFrom: () => Date }> = {
-  day: { label: "Daily", defaultFrom: () => subDays(new Date(), 29) },
-  month: { label: "Monthly", defaultFrom: () => startOfMonth(subMonths(new Date(), 11)) },
-  year: { label: "Annual", defaultFrom: () => startOfYear(subYears(new Date(), 4)) },
+const VIEWS: Record<Granularity, { defaultFrom: () => Date }> = {
+  day: { defaultFrom: () => subDays(new Date(), 29) },
+  month: { defaultFrom: () => startOfMonth(subMonths(new Date(), 11)) },
+  year: { defaultFrom: () => startOfYear(subYears(new Date(), 4)) },
 };
 
 export default async function FinancePage({
@@ -29,27 +33,34 @@ export default async function FinancePage({
   const params = await searchParams;
   const view: Granularity = params.view && params.view in VIEWS ? (params.view as Granularity) : "month";
   const range = parseDateRange(params, VIEWS[view].defaultFrom());
+  const t = await getT();
+  const c = t.finance;
+  const formatCurrency = t.fmt.currency;
 
   const [series, summary, crops] = await Promise.all([
-    getPeriodSeries(range.from, range.to, view),
-    getFinancialSummary(range.from, range.to),
+    getPeriodSeries(range.from, range.to, view, t.locale),
+    getFinancialSummary(range.from, range.to, t.locale),
     getCropProfitability({ from: range.from, to: range.to }),
   ]);
 
-  const activeCrops = crops.filter((c) => c.revenue > 0 || c.totalCost > 0).sort((a, b) => b.profit - a.profit);
+  const activeCrops = crops
+    .filter((crop) => crop.revenue > 0 || crop.totalCost > 0)
+    .sort((a, b) => b.profit - a.profit)
+    .map((crop) => ({ ...crop, name: cropName(crop.name, t.locale) }));
   const best = activeCrops[0];
 
   return (
     <>
       <PageHeader
-        title="Financial Analytics"
-        description="Income, expenses and profitability of the polytunnel cultivation."      />
+        title={c.title}
+        description={c.description}
+      />
 
       <FilterTabs
         className="mb-4"
         tabs={(Object.keys(VIEWS) as Granularity[]).map((v) => ({
           href: `/finance?view=${v}`,
-          label: VIEWS[v].label,
+          label: c.views[v],
           active: view === v,
         }))}
       />
@@ -57,28 +68,28 @@ export default async function FinancePage({
       <DateRangeFilter from={range.fromInput} to={range.toInput} hidden={{ view }} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total sales revenue" value={formatCurrency(summary.totalRevenue)} icon={TrendingUp} />
-        <StatCard label="Total cultivation expenses" value={formatCurrency(summary.totalExpenses)} icon={TrendingDown} tone="red" />
+        <StatCard label={c.stats.revenue} value={formatCurrency(summary.totalRevenue)} icon={TrendingUp} />
+        <StatCard label={c.stats.expenses} value={formatCurrency(summary.totalExpenses)} icon={TrendingDown} tone="red" />
         <StatCard
-          label={summary.netProfit >= 0 ? "Net profit" : "Net loss"}
+          label={summary.netProfit >= 0 ? c.stats.netProfit : c.stats.netLoss}
           value={formatCurrency(summary.netProfit)}
           icon={Wallet}
           tone={summary.netProfit >= 0 ? "sky" : "red"}
-          hint="Revenue - Expenses"
+          hint={c.stats.formula}
         />
         <StatCard
-          label="Profit margin"
+          label={c.stats.margin}
           value={summary.margin == null ? "-" : `${summary.margin}%`}
           icon={Percent}
           tone="gray"
-          hint={best ? `Most profitable: ${best.name}` : undefined}
+          hint={best ? c.stats.mostProfitable(best.name) : undefined}
         />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
-            <CardTitle>{VIEWS[view].label} income &amp; expenses</CardTitle>
+            <CardTitle>{c.incomeTitle[view]}</CardTitle>
           </CardHeader>
           <CardContent>
             <IncomeExpenseChart data={series} />
@@ -87,7 +98,7 @@ export default async function FinancePage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Revenue by customer</CardTitle>
+            <CardTitle>{c.byCustomer}</CardTitle>
           </CardHeader>
           <CardContent>
             <BreakdownPie data={summary.revenueByCustomer.map((r) => ({ label: r.label, value: r.revenue }))} />
@@ -96,20 +107,20 @@ export default async function FinancePage({
 
         <Card className="xl:col-span-2">
           <CardHeader>
-            <CardTitle>Crop-wise profitability</CardTitle>
+            <CardTitle>{c.cropProfit}</CardTitle>
           </CardHeader>
           <CardContent>
             {activeCrops.length > 0 ? (
               <CropProfitChart data={activeCrops} />
             ) : (
-              <p className="py-16 text-center text-sm text-gray-500">No crop income or costs in this period.</p>
+              <p className="py-16 text-center text-sm text-gray-500">{c.cropProfitEmpty}</p>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Expenses by category</CardTitle>
+            <CardTitle>{c.byCategory}</CardTitle>
           </CardHeader>
           <CardContent>
             <BreakdownPie data={summary.expenseByCategory.map((e) => ({ label: e.label, value: e.amount }))} />
@@ -118,44 +129,43 @@ export default async function FinancePage({
 
         <Card className="xl:col-span-3">
           <CardHeader>
-            <CardTitle>Crop profitability details</CardTitle>
+            <CardTitle>{c.detailsTitle}</CardTitle>
           </CardHeader>
           <Table>
             <THead>
               <tr>
-                <TH>Crop</TH>
-                <TH className="text-right">Villa revenue</TH>
-                <TH className="text-right">Other revenue</TH>
-                <TH className="text-right">Direct expenses</TH>
-                <TH className="text-right">Fertilizer cost</TH>
-                <TH className="text-right">Profit / Loss</TH>
-                <TH className="text-right">Margin</TH>
+                <TH>{c.cols.crop}</TH>
+                <TH className="text-right">{c.cols.villa}</TH>
+                <TH className="text-right">{c.cols.other}</TH>
+                <TH className="text-right">{c.cols.direct}</TH>
+                <TH className="text-right">{c.cols.fertilizer}</TH>
+                <TH className="text-right">{c.cols.profit}</TH>
+                <TH className="text-right">{c.cols.margin}</TH>
               </tr>
             </THead>
             <TBody>
               {activeCrops.length === 0 && <EmptyRow colSpan={7} />}
-              {activeCrops.map((c) => (
-                <TR key={c.cropId}>
+              {activeCrops.map((crop) => (
+                <TR key={crop.cropId}>
                   <TD>
-                    <Link href={`/crops/${c.cropId}`} className="text-green-700 hover:underline">
-                      {cropLabel(c)}
+                    <Link href={`/crops/${crop.cropId}`} className="text-green-700 hover:underline">
+                      {cropLabel(crop, t.locale)}
                     </Link>
                   </TD>
-                  <TD className="text-right">{formatCurrency(c.villaRevenue)}</TD>
-                  <TD className="text-right">{formatCurrency(c.externalRevenue)}</TD>
-                  <TD className="text-right">{formatCurrency(c.directExpenses)}</TD>
-                  <TD className="text-right">{formatCurrency(c.fertilizerCost)}</TD>
-                  <TD className={cn("text-right font-medium", c.profit < 0 ? "text-red-600" : "text-green-700")}>
-                    {formatCurrency(c.profit)}
+                  <TD className="text-right">{formatCurrency(crop.villaRevenue)}</TD>
+                  <TD className="text-right">{formatCurrency(crop.externalRevenue)}</TD>
+                  <TD className="text-right">{formatCurrency(crop.directExpenses)}</TD>
+                  <TD className="text-right">{formatCurrency(crop.fertilizerCost)}</TD>
+                  <TD className={cn("text-right font-medium", crop.profit < 0 ? "text-red-600" : "text-green-700")}>
+                    {formatCurrency(crop.profit)}
                   </TD>
-                  <TD className="text-right">{c.margin == null ? "-" : `${c.margin}%`}</TD>
+                  <TD className="text-right">{crop.margin == null ? "-" : `${crop.margin}%`}</TD>
                 </TR>
               ))}
             </TBody>
           </Table>
           <p className="px-5 py-3 text-xs text-gray-500">
-            Fertilizer cost is estimated from the average purchase price of each fertilizer and the quantity applied to
-            the crop. General expenses not linked to a crop are included in the totals above but not in crop profit.
+            {c.note}
           </p>
         </Card>
       </div>
