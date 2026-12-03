@@ -17,7 +17,7 @@ const expenseSchema = z.object({
 
 export async function createExpense(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(expenseSchema, formData);
+  const parsed = await parseForm(expenseSchema, formData);
   if (!parsed.success) return parsed.state;
 
   await prisma.expense.create({ data: parsed.data });

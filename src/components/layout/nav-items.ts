@@ -14,8 +14,23 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+export type NavHref =
+  | "/dashboard"
+  | "/notifications"
+  | "/batches"
+  | "/crops"
+  | "/harvests"
+  | "/fertilizers"
+  | "/inventory"
+  | "/sales"
+  | "/expenses"
+  | "/finance"
+  | "/reports"
+  | "/users";
+
 export type NavItem = {
-  href: string;
+  href: NavHref;
+  /** English name (the shown name comes from the dictionary: t.nav.items[href]). */
   label: string;
   icon: LucideIcon;
   group: NavGroup;

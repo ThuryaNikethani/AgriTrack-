@@ -28,7 +28,7 @@ const fertilizerSchema = z.object({
 
 export async function createFertilizer(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(fertilizerSchema, formData);
+  const parsed = await parseForm(fertilizerSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const fertilizer = await prisma.fertilizer.create({ data: parsed.data });
@@ -40,7 +40,7 @@ export async function updateFertilizer(_prev: ActionState, formData: FormData): 
   await requireUser();
   const id = String(formData.get("id") ?? "");
   // Stock is changed only through usage / restock records, so it is not editable here.
-  const parsed = parseForm(fertilizerSchema.omit({ currentStock: true }), formData);
+  const parsed = await parseForm(fertilizerSchema.omit({ currentStock: true }), formData);
   if (!parsed.success) return parsed.state;
 
   await prisma.fertilizer.update({ where: { id }, data: parsed.data });
@@ -68,7 +68,7 @@ const usageSchema = z.object({
 
 export async function recordUsage(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(usageSchema, formData);
+  const parsed = await parseForm(usageSchema, formData);
   if (!parsed.success) return parsed.state;
   const data = parsed.data;
 
@@ -123,7 +123,7 @@ const purchaseSchema = z.object({
 /** Restocks a fertilizer and records the cost as a FERTILIZER expense. */
 export async function recordPurchase(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(purchaseSchema, formData);
+  const parsed = await parseForm(purchaseSchema, formData);
   if (!parsed.success) return parsed.state;
   const data = parsed.data;
 

@@ -21,7 +21,7 @@ const saleSchema = z.object({
 
 export async function createSale(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(saleSchema, formData);
+  const parsed = await parseForm(saleSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const { quantity, quantityUnit, ...data } = parsed.data;

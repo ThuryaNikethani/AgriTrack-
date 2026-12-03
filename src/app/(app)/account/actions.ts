@@ -26,7 +26,7 @@ const changeSchema = z
 
 export async function changePassword(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const sessionUser = await requireUser();
-  const parsed = parseForm(changeSchema, formData);
+  const parsed = await parseForm(changeSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const user = await prisma.user.findUnique({ where: { id: sessionUser.id } });

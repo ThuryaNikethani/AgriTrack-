@@ -26,6 +26,7 @@ model User {
   passwordHash String
   role         Role     @default(STAFF)
   active       Boolean  @default(true)
+  locale       String   @default("en") // "en" or "si" - language for phone alerts
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -334,6 +335,8 @@ model Notification {
   title     String
   message   String
   link      String?
+  /// Values for the alert text (names, quantities, dates), so it can be shown in any language.
+  data      Json?
   dedupeKey String           @unique // one active notification per condition
   read      Boolean          @default(false)
   emailed   Boolean          @default(false)

@@ -6,6 +6,7 @@ import { Leaf, X } from "lucide-react";
 import { navGroups, navItems } from "./nav-items";
 import { BrandLockup } from "@/components/brand-logo";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 
 export function Sidebar({
   isAdmin = false,
@@ -19,6 +20,7 @@ export function Sidebar({
   unread?: number;
 }) {
   const pathname = usePathname();
+  const t = useT();
   const items = navItems.filter((item) => !item.adminOnly || isAdmin);
 
   return (
@@ -44,7 +46,7 @@ export function Sidebar({
           <Link href="/dashboard" onClick={onClose}>
             <BrandLockup />
           </Link>
-          <button className="rounded-lg p-1 text-green-200 hover:bg-white/10 lg:hidden" onClick={onClose} aria-label="Close menu">
+          <button className="rounded-lg p-1 text-green-200 hover:bg-white/10 lg:hidden" onClick={onClose} aria-label={t.nav.closeMenu}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -55,7 +57,7 @@ export function Sidebar({
             if (groupItems.length === 0) return null;
             return (
               <div key={group}>
-                <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-gold-300/80">{group}</p>
+                <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-gold-300/80">{t.nav.groups[group]}</p>
                 <div className="space-y-1">
                   {groupItems.map((item) => {
                     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -85,7 +87,7 @@ export function Sidebar({
                         >
                           <Icon className="h-4 w-4" />
                         </span>
-                        <span className="flex-1">{item.label}</span>
+                        <span className="flex-1">{t.nav.items[item.href]}</span>
                         {item.href === "/notifications" && unread > 0 && (
                           <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">
                             {unread > 99 ? "99+" : unread}
@@ -103,10 +105,10 @@ export function Sidebar({
         <div className="relative m-4 rounded-2xl border border-gold-300/20 bg-gradient-to-br from-gold-300/15 to-transparent p-4">
           <div className="flex items-center gap-2 text-gold-200">
             <Leaf className="h-4 w-4" />
-            <p className="text-xs font-bold uppercase tracking-wider">Kurunduwatta</p>
+            <p className="text-xs font-bold uppercase tracking-wider">{t.nav.sidebarCardTitle}</p>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-green-100/70">
-            Fresh polytunnel vegetables for Villa &amp; Cottages guests and Tea Factory visitors.
+            {t.nav.sidebarCardText}
           </p>
         </div>
       </aside>

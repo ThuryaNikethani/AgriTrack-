@@ -3,6 +3,7 @@
 import { useFormStatus } from "react-dom";
 import { Trash2 } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 
 /** Standard result returned by every server action that backs a form. */
 export type ActionState = {
@@ -15,9 +16,10 @@ export const initialActionState: ActionState = {};
 
 export function SubmitButton({ children, ...props }: ButtonProps) {
   const { pending } = useFormStatus();
+  const t = useT();
   return (
     <Button type="submit" disabled={pending} {...props}>
-      {pending ? "Saving..." : children}
+      {pending ? t.common.actions.saving : children}
     </Button>
   );
 }
@@ -41,21 +43,22 @@ export function FormMessage({ state }: { state: ActionState }) {
 export function DeleteButton({
   action,
   id,
-  confirmText = "Delete this record?",
+  confirmText,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   id: string;
   confirmText?: string;
 }) {
+  const t = useT();
   return (
     <form
       action={action}
       onSubmit={(e) => {
-        if (!confirm(confirmText)) e.preventDefault();
+        if (!confirm(confirmText ?? t.common.actions.confirmDelete)) e.preventDefault();
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" variant="ghost" size="icon" aria-label="Delete" title="Delete">
+      <Button type="submit" variant="ghost" size="icon" aria-label={t.common.actions.delete} title={t.common.actions.delete}>
         <Trash2 className="text-red-600" />
       </Button>
     </form>

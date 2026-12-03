@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { Sidebar } from "./sidebar";
 import { findNavItem } from "./nav-items";
+import { useT } from "@/i18n/client";
 
 export function AppShell({
   isAdmin,
@@ -20,6 +21,7 @@ export function AppShell({
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const current = findNavItem(pathname);
+  const t = useT();
 
   return (
     <div className="flex min-h-screen">
@@ -29,16 +31,16 @@ export function AppShell({
           <button
             className="rounded-xl p-2 text-gray-700 hover:bg-gray-100 lg:hidden"
             onClick={() => setOpen(true)}
-            aria-label="Open menu"
+            aria-label={t.nav.openMenu}
           >
             <Menu className="h-5 w-5" />
           </button>
           <div className="hidden min-w-0 items-center gap-2 text-sm sm:flex">
-            <span className="font-semibold text-gold-600">{current?.group ?? "AgriTrack"}</span>
+            <span className="font-semibold text-gold-600">{current ? t.nav.groups[current.group] : "AgriTrack"}</span>
             {current && (
               <>
                 <span className="text-gray-300">/</span>
-                <span className="truncate font-semibold text-gray-800">{current.label}</span>
+                <span className="truncate font-semibold text-gray-800">{t.nav.items[current.href]}</span>
               </>
             )}
           </div>
@@ -46,7 +48,7 @@ export function AppShell({
         </header>
         <main className="mx-auto w-full max-w-[1500px] flex-1 p-4 sm:p-8 print:max-w-none print:p-0">{children}</main>
         <footer className="px-8 pb-6 text-center text-xs text-gray-400 print:hidden">
-          © {new Date().getFullYear()} Athukorala Group · AgriTrack Polytunnel Management
+          {t.nav.footer(new Date().getFullYear())}
         </footer>
       </div>
     </div>

@@ -28,7 +28,7 @@ function revalidateBatches(id?: string) {
 
 export async function createBatch(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(batchSchema, formData);
+  const parsed = await parseForm(batchSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const batch = await prisma.batch.create({ data: { ...parsed.data, endDate: parsed.data.endDate ?? null } });
@@ -39,7 +39,7 @@ export async function createBatch(_prev: ActionState, formData: FormData): Promi
 export async function updateBatch(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
   const id = String(formData.get("id") ?? "");
-  const parsed = parseForm(batchSchema, formData);
+  const parsed = await parseForm(batchSchema, formData);
   if (!parsed.success) return parsed.state;
 
   await prisma.batch.update({ where: { id }, data: { ...parsed.data, endDate: parsed.data.endDate ?? null } });

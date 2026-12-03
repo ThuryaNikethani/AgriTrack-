@@ -8,8 +8,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-jakarta);
-  --font-display: var(--font-fraunces);
+  /* Sinhala text falls back to Noto Sans Sinhala in every font stack. */
+  --font-sans: var(--font-jakarta), var(--font-sinhala);
+  --font-display: var(--font-fraunces), var(--font-sinhala);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -81,6 +82,16 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Sinhala letters are taller - give them a little more line height, and no letter spacing. */
+:lang(si) {
+  line-height: 1.6;
+}
+:lang(si) .tracking-tight,
+:lang(si) [class*="tracking-["],
+:lang(si) .uppercase {
+  letter-spacing: 0;
 }
 
 ::selection {

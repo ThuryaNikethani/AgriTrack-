@@ -24,7 +24,7 @@ const itemSchema = z.object({
 
 export async function createItem(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(itemSchema, formData);
+  const parsed = await parseForm(itemSchema, formData);
   if (!parsed.success) return parsed.state;
 
   await prisma.inventoryItem.create({ data: parsed.data });
@@ -50,7 +50,7 @@ const movementSchema = z.object({
 /** Stock in (purchase) or stock out (used / issued). */
 export async function recordMovement(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(movementSchema, formData);
+  const parsed = await parseForm(movementSchema, formData);
   if (!parsed.success) return parsed.state;
   const data = parsed.data;
 

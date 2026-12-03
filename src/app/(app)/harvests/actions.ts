@@ -32,7 +32,7 @@ const scheduleSchema = z
 
 export async function createHarvest(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(scheduleSchema, formData);
+  const parsed = await parseForm(scheduleSchema, formData);
   if (!parsed.success) return parsed.state;
 
   await prisma.harvest.create({ data: parsed.data });
@@ -54,7 +54,7 @@ const recordSchema = z.object({
 
 export async function recordHarvest(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(recordSchema, formData);
+  const parsed = await parseForm(recordSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const { id, ...data } = parsed.data;

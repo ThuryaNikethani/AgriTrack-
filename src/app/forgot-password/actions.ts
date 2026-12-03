@@ -24,7 +24,7 @@ const SENT_MESSAGE =
   "If an account exists for that email, a password reset link has been sent. The link is valid for 1 hour.";
 
 export async function requestPasswordReset(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = parseForm(z.object({ email: z.string({ required_error: "Enter your email" }).email("Enter a valid email") }), formData);
+  const parsed = await parseForm(z.object({ email: z.string({ required_error: "Enter your email" }).email("Enter a valid email") }), formData);
   if (!parsed.success) return parsed.state;
 
   if (!isEmailConfigured()) {
@@ -58,7 +58,7 @@ const emailSchema = z.object({ email: z.string({ required_error: "Enter your ema
 
 /** Sends a 6-digit code to the phone(s) where this user turned on AgriTrack notifications. */
 export async function requestPhoneCode(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = parseForm(emailSchema, formData);
+  const parsed = await parseForm(emailSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const user = await prisma.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
@@ -82,7 +82,7 @@ const codeResetSchema = z
 
 /** Resets the password with a phone code, a code from the admin, or a recovery code. */
 export async function resetPasswordWithCodeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = parseForm(codeResetSchema, formData);
+  const parsed = await parseForm(codeResetSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const result = await resetPasswordWithCode(parsed.data.email, parsed.data.code, parsed.data.newPassword);
@@ -103,7 +103,7 @@ const resetSchema = z
   .refine((d) => d.newPassword === d.confirmPassword, { message: "Passwords do not match", path: ["confirmPassword"] });
 
 export async function resetPassword(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = parseForm(resetSchema, formData);
+  const parsed = await parseForm(resetSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const record = await findValidToken(parsed.data.token);

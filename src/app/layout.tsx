@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Fraunces, Geist_Mono, Noto_Sans_Sinhala, Plus_Jakarta_Sans } from "next/font/google";
+import { I18nProvider } from "@/i18n/client";
+import { getLocale } from "@/i18n/server";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -11,6 +13,13 @@ const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
+});
+
+// Sinhala letters, used after the Latin fonts in every font stack.
+const sinhala = Noto_Sans_Sinhala({
+  variable: "--font-sinhala",
+  subsets: ["sinhala"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const geistMono = Geist_Mono({
@@ -44,15 +53,18 @@ export const viewport: Viewport = {
   themeColor: "#164222",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
   return (
-    <html lang="en">
-      <body className={`${jakarta.variable} ${fraunces.variable} ${geistMono.variable} antialiased`}>
-        {children}
+    <html lang={locale}>
+      <body
+        className={`${jakarta.variable} ${fraunces.variable} ${sinhala.variable} ${geistMono.variable} antialiased`}
+      >
+        <I18nProvider locale={locale}>{children}</I18nProvider>
       </body>
     </html>
   );

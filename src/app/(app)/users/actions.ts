@@ -18,7 +18,7 @@ const userSchema = z.object({
 
 export async function createUser(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin();
-  const parsed = parseForm(userSchema, formData);
+  const parsed = await parseForm(userSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const email = parsed.data.email.toLowerCase();
@@ -45,7 +45,7 @@ const resetSchema = z.object({
 
 export async function resetPassword(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin();
-  const parsed = parseForm(resetSchema, formData);
+  const parsed = await parseForm(resetSchema, formData);
   if (!parsed.success) return parsed.state;
 
   await prisma.user.update({

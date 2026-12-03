@@ -61,7 +61,7 @@ async function resolveBatch(data: { batchId: string | null; plantedDate: Date })
 
 export async function createCrop(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
-  const parsed = parseForm(cropSchema, formData);
+  const parsed = await parseForm(cropSchema, formData);
   if (!parsed.success) return parsed.state;
   parsed.data.batchId = await resolveBatch(parsed.data);
 
@@ -99,7 +99,7 @@ export async function createCrop(_prev: ActionState, formData: FormData): Promis
 export async function updateCrop(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
   const id = String(formData.get("id") ?? "");
-  const parsed = parseForm(cropSchema, formData);
+  const parsed = await parseForm(cropSchema, formData);
   if (!parsed.success) return parsed.state;
   parsed.data.batchId = await resolveBatch(parsed.data);
 

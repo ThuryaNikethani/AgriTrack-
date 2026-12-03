@@ -4,8 +4,9 @@ import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { UserRound } from "lucide-react";
 import { findNavItem } from "@/components/layout/nav-items";
+import { useT } from "@/i18n/client";
 
-const ACCOUNT_ITEM = { icon: UserRound, group: "Account" };
+const ACCOUNT_ITEM = { icon: UserRound, group: "Account" as const };
 
 /**
  * Page banner: dark green with gold accents, an icon for the section and
@@ -25,6 +26,7 @@ export function PageHeader({
   eyebrow?: string;
 }) {
   const pathname = usePathname();
+  const t = useT();
   // Pages outside the sidebar (e.g. My account) get their icon here, because a server
   // page cannot pass an icon component to this client component.
   const item = findNavItem(pathname) ?? (pathname.startsWith("/account") ? ACCOUNT_ITEM : undefined);
@@ -56,7 +58,7 @@ export function PageHeader({
           )}
           <div className="min-w-0">
             <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-gold-300 print:text-gray-500">
-              {eyebrow ?? item?.group ?? "AgriTrack"}
+              {eyebrow ?? (item ? t.nav.groups[item.group] : "AgriTrack")}
             </p>
             <h1 className="mt-1 font-display text-2xl font-semibold leading-tight sm:text-3xl">{title}</h1>
             {description && (

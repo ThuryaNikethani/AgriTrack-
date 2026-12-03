@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 
 /** Path of the company logo inside /public. */
 export const LOGO_SRC = "/athukorala-logo.png";
@@ -11,6 +12,7 @@ export const LOGO_SRC = "/athukorala-logo.png";
  * public/athukorala-logo.png is added.
  */
 export function BrandLogo({ className }: { className?: string }) {
+  const t = useT();
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
 
@@ -27,7 +29,7 @@ export function BrandLogo({ className }: { className?: string }) {
           "flex items-center justify-center rounded-xl bg-gradient-to-br from-green-400 to-green-700 font-extrabold text-white",
           className,
         )}
-        aria-label="Athukorala Group"
+        aria-label={t.nav.brandCompany}
       >
         AG
       </span>
@@ -39,7 +41,7 @@ export function BrandLogo({ className }: { className?: string }) {
     <img
       ref={ref}
       src={LOGO_SRC}
-      alt="Athukorala Group"
+      alt={t.nav.brandCompany}
       className={cn("rounded-full bg-white object-contain ring-2 ring-gold-300/70", className)}
       onError={() => setFailed(true)}
     />
@@ -48,6 +50,7 @@ export function BrandLogo({ className }: { className?: string }) {
 
 /** Logo with the company and product names. */
 export function BrandLockup({ tone = "light" }: { tone?: "light" | "dark" }) {
+  const t = useT();
   return (
     <div className="flex items-center gap-3">
       <BrandLogo className="h-11 w-11 shrink-0 shadow-lg shadow-black/20" />
@@ -58,10 +61,10 @@ export function BrandLockup({ tone = "light" }: { tone?: "light" | "dark" }) {
             tone === "light" ? "text-white" : "text-green-800",
           )}
         >
-          Athukorala Group
+          {t.nav.brandCompany}
         </p>
         <p className={cn("text-[12px] font-semibold", tone === "light" ? "text-gold-300" : "text-gold-600")}>
-          AgriTrack · Polytunnel
+          AgriTrack · {t.nav.brandTagline}
         </p>
       </div>
     </div>

@@ -46,21 +46,22 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 
 /** Picks an icon from the card title so every card gets a matching symbol. */
 const ICON_RULES: [RegExp, LucideIcon][] = [
-  [/^(record|add|new|schedule)\b/i, PlusCircle],
-  [/restock|purchase/i, PackagePlus],
-  [/movement|in \/ out/i, ArrowLeftRight],
-  [/fertili[sz]er|usage/i, FlaskConical],
-  [/sale|revenue/i, HandCoins],
-  [/expense/i, Receipt],
-  [/profit/i, TrendingUp],
-  [/category/i, PieChart],
-  [/harvest/i, ShoppingBasket],
-  [/stock|inventory|seeds|reorder/i, Boxes],
-  [/crop/i, Sprout],
-  [/account|user/i, Users],
-  [/income|chart|vs/i, BarChart3],
-  [/notification|alert/i, Bell],
-  [/detail/i, Info],
+  // English and Sinhala card titles
+  [/^(record|add|new|schedule)\b|^(නව|අලුත්)|(සටහන් කරන්න|එක් කරන්න|සැලසුම් කරන්න)$/i, PlusCircle],
+  [/restock|purchase|මිලදී|නැවත තොග/i, PackagePlus],
+  [/movement|in \/ out|චලන/i, ArrowLeftRight],
+  [/fertili[sz]er|usage|පොහොර|භාවිත/i, FlaskConical],
+  [/sale|revenue|විකුණුම්|ආදායම/i, HandCoins],
+  [/expense|වියදම්/i, Receipt],
+  [/profit|ලාභ/i, TrendingUp],
+  [/category|වර්ග/i, PieChart],
+  [/harvest|අස්වනු|අස්වැන්න/i, ShoppingBasket],
+  [/stock|inventory|seeds|reorder|තොග|බීජ/i, Boxes],
+  [/crop|බෝග/i, Sprout],
+  [/account|user|ගිණුම|පරිශීලක/i, Users],
+  [/income|chart|vs|ප්‍රස්ථාර/i, BarChart3],
+  [/notification|alert|දැනුම්දීම්/i, Bell],
+  [/detail|විස්තර/i, Info],
 ];
 
 function firstText(children: React.ReactNode): string {

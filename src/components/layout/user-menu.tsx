@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronDown, KeyRound, LogOut, UserRound } from "lucide-react";
 import { logoutAction } from "@/app/login/actions";
-import { enumLabel } from "@/lib/utils";
+import { getT } from "@/i18n/server";
 
 function initials(name: string) {
   return name
@@ -13,7 +13,8 @@ function initials(name: string) {
 }
 
 /** Avatar button with a dropdown: My account, Change password, Sign out. */
-export function UserMenu({ name, email, role }: { name: string; email?: string | null; role: string }) {
+export async function UserMenu({ name, email, role }: { name: string; email?: string | null; role: "ADMIN" | "STAFF" }) {
+  const t = await getT();
   return (
     <details className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl border border-gray-200/70 bg-white py-1 pl-1 pr-2 shadow-soft transition hover:border-gray-300 [&::-webkit-details-marker]:hidden">
@@ -22,7 +23,7 @@ export function UserMenu({ name, email, role }: { name: string; email?: string |
         </span>
         <span className="hidden leading-tight sm:block">
           <span className="block text-sm font-semibold text-gray-900">{name}</span>
-          <span className="block text-[12px] font-medium text-gold-600">{enumLabel(role)}</span>
+          <span className="block text-[12px] font-medium text-gold-600">{t.common.roles[role]}</span>
         </span>
         <ChevronDown className="h-4 w-4 text-gray-400 transition group-open:rotate-180" />
       </summary>
@@ -34,17 +35,17 @@ export function UserMenu({ name, email, role }: { name: string; email?: string |
         </div>
         <nav className="p-1.5 text-sm">
           <Link href="/account" className="flex items-center gap-3 rounded-lg px-3 py-2 text-gray-700 hover:bg-green-50 hover:text-green-800">
-            <UserRound className="h-4 w-4" /> My account
+            <UserRound className="h-4 w-4" /> {t.nav.userMenu.myAccount}
           </Link>
           <Link href="/account#password" className="flex items-center gap-3 rounded-lg px-3 py-2 text-gray-700 hover:bg-green-50 hover:text-green-800">
-            <KeyRound className="h-4 w-4" /> Change password
+            <KeyRound className="h-4 w-4" /> {t.nav.userMenu.changePassword}
           </Link>
           <form action={logoutAction}>
             <button
               type="submit"
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-red-600 hover:bg-red-50"
             >
-              <LogOut className="h-4 w-4" /> Sign out
+              <LogOut className="h-4 w-4" /> {t.nav.userMenu.signOut}
             </button>
           </form>
         </nav>
