@@ -88,7 +88,7 @@ npm run dev                 # http://localhost:3000
 
 ## 📌 Project Context
 
-AgriTrack was developed during my internship at **Athukorala Group (Pvt) Ltd** to manage the polytunnel at Kurunduwatta Villa & Cottages. It replaces manual records with one system that shows what was planted, harvested, sold and earned in each batch. It shows my ability to understand a real business need and deliver a complete, production-ready web application.
+AgriTrack was developed during my internship at the **Research & Development Unit of Athukorala Group (Pvt) Ltd** to manage the polytunnel at Kurunduwatta Villa & Cottages. It replaces manual records with one system that shows what was planted, harvested, sold and earned in each batch. It shows my ability to understand a real business need and deliver a complete, production-ready web application.
 
 ## 🖼️ Image Credits
 
@@ -99,6 +99,6 @@ AgriTrack was developed during my internship at **Athukorala Group (Pvt) Ltd** t
 
 **Thurya Nikethani (Thinu)**
 
-This project was developed as part of an internship at Athukorala Group (Pvt) Ltd for educational and professional development purposes 🌱
+Developed at the Research & Development Unit of Athukorala Group (Pvt) Ltd as part of my internship 🌱
 
 *Made with 💚 & Care for Fresh, Healthy Harvests*
