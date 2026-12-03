@@ -8,7 +8,3 @@ export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string; exampl
   { value: "MAINTENANCE", label: "Maintenance", examples: "Polytunnel repairs" },
   { value: "OTHER", label: "Other", examples: "Transport and miscellaneous" },
 ];
-
-export const expenseCategoryLabel = Object.fromEntries(
-  EXPENSE_CATEGORIES.map((c) => [c.value, c.label]),
-) as Record<ExpenseCategory, string>;

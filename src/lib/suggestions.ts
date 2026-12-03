@@ -82,16 +82,6 @@ export async function inventoryFormSuggestions() {
   };
 }
 
-export async function customerNameSuggestions() {
-  const rows = await prisma.sale.findMany({
-    where: { customerName: { not: null } },
-    select: { customerName: true },
-    distinct: ["customerName"],
-    take: 300,
-  });
-  return fromValues(rows.map((r) => r.customerName));
-}
-
 export async function expenseDescriptionSuggestions() {
   const rows = await prisma.expense.findMany({
     select: { description: true },

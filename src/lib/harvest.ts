@@ -47,19 +47,20 @@ export function getQuantity(h: HarvestLike): { status: QuantityStatus; varianceP
   return { status: "ON_TARGET", variancePct };
 }
 
-export const timingBadge: Record<TimingStatus, { label: (days: number) => string; variant: BadgeVariant }> = {
-  UPCOMING: { label: (d) => `In ${d} days`, variant: "default" },
-  DUE_SOON: { label: (d) => (d === 0 ? "Due today" : `Due in ${d}d`), variant: "warning" },
-  OVERDUE: { label: (d) => `Overdue ${d}d`, variant: "danger" },
-  ON_TIME: { label: () => "On time", variant: "success" },
-  EARLY: { label: (d) => `Early ${d}d`, variant: "info" },
-  LATE: { label: (d) => `Late ${d}d`, variant: "danger" },
+/** Badge colours (the texts are in i18n/messages/common.ts). */
+export const timingBadge: Record<TimingStatus, { variant: BadgeVariant }> = {
+  UPCOMING: { variant: "default" },
+  DUE_SOON: { variant: "warning" },
+  OVERDUE: { variant: "danger" },
+  ON_TIME: { variant: "success" },
+  EARLY: { variant: "info" },
+  LATE: { variant: "danger" },
 };
 
-export const quantityBadge: Record<QuantityStatus, { label: string; variant: BadgeVariant }> = {
-  ON_TARGET: { label: "On target", variant: "success" },
-  BELOW: { label: "Below target", variant: "danger" },
-  ABOVE: { label: "Above target", variant: "info" },
+export const quantityBadge: Record<QuantityStatus, { variant: BadgeVariant }> = {
+  ON_TARGET: { variant: "success" },
+  BELOW: { variant: "danger" },
+  ABOVE: { variant: "info" },
 };
 
 /** Row background used to highlight harvests that need attention. */
@@ -97,8 +98,4 @@ export function plannedHarvestCount(plan: HarvestPlan): number {
 /** Expected kg for each harvest: the cycle's expected yield spread across its harvests. */
 export function expectedKgPerHarvest(plan: HarvestPlan): number {
   return Math.round((plan.expectedYieldKg / plannedHarvestCount(plan)) * 100) / 100;
-}
-
-export function describeHarvestPlan(plan: Pick<HarvestPlan, "harvestIntervalDays">): string {
-  return plan.harvestIntervalDays ? `Repeated · every ${plan.harvestIntervalDays} days` : "Single harvest";
 }

@@ -8,10 +8,11 @@ export function getStockStatus(quantity: number, reorderLevel: number): StockSta
   return "OK";
 }
 
-export const stockBadge: Record<StockStatus, { label: string; variant: BadgeVariant }> = {
-  OK: { label: "In stock", variant: "success" },
-  LOW: { label: "Low stock - reorder", variant: "warning" },
-  OUT: { label: "Out of stock", variant: "danger" },
+/** Badge colours (the texts are in i18n/messages/common.ts). */
+export const stockBadge: Record<StockStatus, { variant: BadgeVariant }> = {
+  OK: { variant: "success" },
+  LOW: { variant: "warning" },
+  OUT: { variant: "danger" },
 };
 
 export function stockRowClass(status: StockStatus): string {

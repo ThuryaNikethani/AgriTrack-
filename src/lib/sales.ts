@@ -1,11 +1,4 @@
-import type { CustomerType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-
-export const customerTypeLabel: Record<CustomerType, string> = {
-  VILLA: "Kurunduwatta Villa",
-  TEA_FACTORY: "Tea Factory",
-  EXTERNAL: "External Customer",
-};
 
 export type CropStock = {
   cropId: string;

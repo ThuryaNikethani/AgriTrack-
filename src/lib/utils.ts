@@ -56,12 +56,3 @@ export function addDays(date: Date, days: number): Date {
   d.setDate(d.getDate() + days);
   return d;
 }
-
-/** Human readable label for an enum value e.g. TEA_FACTORY -> Tea Factory */
-export function enumLabel(value: string): string {
-  return value
-    .toLowerCase()
-    .split("_")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
