@@ -80,6 +80,7 @@ export const common = messages({
     UPCOMING: (d: number) => `In ${d} days`,
     DUE_SOON: (d: number) => (d === 0 ? "Due today" : `Due in ${d}d`),
     OVERDUE: (d: number) => `Overdue ${d}d`,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     ON_TIME: (_d: number): string => "On time",
     EARLY: (d: number) => `Early ${d}d`,
     LATE: (d: number) => `Late ${d}d`,
@@ -182,6 +183,7 @@ export const common = messages({
     UPCOMING: (d: number) => `දින ${d}කින්`,
     DUE_SOON: (d: number) => (d === 0 ? "අද නෙළිය යුතුයි" : `දින ${d}කින් නෙළිය යුතුයි`),
     OVERDUE: (d: number) => `දින ${d}ක් ප්‍රමාදයි`,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     ON_TIME: (_d: number) => "නියමිත දිනට",
     EARLY: (d: number) => `දින ${d}ක් කලින්`,
     LATE: (d: number) => `දින ${d}ක් ප්‍රමාද විය`,

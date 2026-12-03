@@ -12,7 +12,6 @@ import { findNavItem } from "@/components/layout/nav-items";
 import { cn } from "@/lib/utils";
 import {
   REPORT_MODULES,
-  REPORT_TYPES,
   buildReport,
   reportConfig,
   reportQuery,
@@ -23,9 +22,11 @@ import {
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
 import { getBatchOptions } from "@/lib/batches";
 import { printedByLabel, requireUser } from "@/lib/session";
-import { customerTypeLabel } from "@/lib/sales";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "Reports" };
+export async function generateMetadata() {
+  return { title: (await getT()).reports.title };
+}
 
 export default async function ReportsPage({
   searchParams,
@@ -33,9 +34,11 @@ export default async function ReportsPage({
   searchParams: Promise<ReportParams>;
 }) {
   const params = await searchParams;
+  const t = await getT();
+  const r = t.reports;
   const { type, range, cropId, batchId, customer, category } = resolveReportParams(params);
   const [report, crops, batches] = await Promise.all([
-    buildReport(params, printedByLabel(await requireUser())),
+    buildReport(params, printedByLabel(await requireUser(), t.locale), t.locale),
     prisma.crop.findMany({ orderBy: [{ status: "asc" }, { name: "asc" }] }),
     getBatchOptions(),
   ]);
@@ -49,16 +52,16 @@ export default async function ReportsPage({
     <>
       <div className="print:hidden">
         <PageHeader
-          title="Reports"
-          description="Reports for every module - batches, crops, harvests, fertilizers, inventory, sales, expenses and finance. Filter, print, or download as PDF / Excel."
+          title={r.title}
+          description={r.description}
           actions={
             <>
               <PrintButton />
               <a href={`/api/reports/pdf?${query}`} className={buttonVariants({ variant: "gold" })}>
-                <FileText /> PDF
+                <FileText /> {r.page.pdf}
               </a>
               <a href={`/api/reports/excel?${query}`} className={buttonVariants({ variant: "outline" })}>
-                <FileSpreadsheet /> Excel
+                <FileSpreadsheet /> {r.page.excel}
               </a>
             </>
           }
@@ -83,7 +86,7 @@ export default async function ReportsPage({
                       <Icon className="h-[18px] w-[18px]" />
                     </span>
                   )}
-                  <p className="font-bold text-gray-900">{m}</p>
+                  <p className="font-bold text-gray-900">{r.modules[m]}</p>
                 </div>
                 <ul className="space-y-1">
                   {types.map((t) => (
@@ -97,7 +100,7 @@ export default async function ReportsPage({
                             : "text-gray-600 hover:bg-green-50 hover:text-green-800",
                         )}
                       >
-                        {REPORT_TYPES[t].label}
+                        {r.types[t]}
                       </Link>
                     </li>
                   ))}
@@ -114,8 +117,8 @@ export default async function ReportsPage({
                 <CalendarRange className="h-5 w-5" />
               </span>
               <div className="leading-tight">
-                <p className="text-sm font-bold text-gray-900">Period</p>
-                <p className="text-xs text-gray-500">Pick a period, or set custom dates below</p>
+                <p className="text-sm font-bold text-gray-900">{r.page.period}</p>
+                <p className="text-xs text-gray-500">{r.page.periodHint}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -130,7 +133,7 @@ export default async function ReportsPage({
                       : "bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-green-50 hover:text-green-800",
                   )}
                 >
-                  {p.label}
+                  {r.presets[p.key as keyof typeof r.presets]}
                 </Link>
               ))}
               <span
@@ -139,7 +142,7 @@ export default async function ReportsPage({
                   activePreset ? "text-gray-400" : "bg-gold-100 text-gold-700 ring-1 ring-inset ring-gold-200",
                 )}
               >
-                Custom
+                {r.page.custom}
               </span>
             </div>
           </div>
@@ -154,18 +157,18 @@ export default async function ReportsPage({
               <SlidersHorizontal className="h-5 w-5" />
             </span>
             <div className="leading-tight">
-              <p className="text-sm font-bold text-gray-900">Report options</p>
-              <p className="text-xs text-gray-500">Report, custom dates and filters</p>
+              <p className="text-sm font-bold text-gray-900">{r.page.options}</p>
+              <p className="text-xs text-gray-500">{r.page.optionsHint}</p>
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="type">Report</Label>
+            <Label htmlFor="type">{r.page.report}</Label>
             <Select id="type" name="type" defaultValue={type} className="w-72">
               {REPORT_MODULES.map((m) => (
-                <optgroup key={m} label={m}>
+                <optgroup key={m} label={r.modules[m]}>
                   {reportsForModule(m).map((t) => (
                     <option key={t} value={t}>
-                      {REPORT_TYPES[t].label}
+                      {r.types[t]}
                     </option>
                   ))}
                 </optgroup>
@@ -175,20 +178,20 @@ export default async function ReportsPage({
           {!cfg.snapshot && (
             <>
               <div className="flex flex-col gap-1">
-                <Label htmlFor="from">From</Label>
+                <Label htmlFor="from">{r.page.from}</Label>
                 <Input id="from" name="from" type="date" defaultValue={range.fromInput} className="w-40" />
               </div>
               <div className="flex flex-col gap-1">
-                <Label htmlFor="to">To</Label>
+                <Label htmlFor="to">{r.page.to}</Label>
                 <Input id="to" name="to" type="date" defaultValue={range.toInput} className="w-40" />
               </div>
             </>
           )}
           {(cfg.usesCrop || cfg.usesBatch) && (
             <div className="flex flex-col gap-1">
-              <Label htmlFor="batchId">Batch</Label>
+              <Label htmlFor="batchId">{r.page.batch}</Label>
               <Select id="batchId" name="batchId" defaultValue={batchId ?? ""} className="w-56">
-                <option value="">{type === "batch-summary" ? "All batches (compare)" : "All batches"}</option>
+                <option value="">{type === "batch-summary" ? r.page.compareBatches : r.page.allBatches}</option>
                 {batches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.label}
@@ -199,12 +202,12 @@ export default async function ReportsPage({
           )}
           {cfg.usesCrop && (
             <div className="flex flex-col gap-1">
-              <Label htmlFor="cropId">Crop</Label>
+              <Label htmlFor="cropId">{r.page.crop}</Label>
               <Select id="cropId" name="cropId" defaultValue={cropId ?? ""} className="w-56">
-                <option value="">All crops</option>
+                <option value="">{r.page.allCrops}</option>
                 {crops.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {cropLabel(c)}
+                    {cropLabel(c, t.locale)}
                   </option>
                 ))}
               </Select>
@@ -212,12 +215,12 @@ export default async function ReportsPage({
           )}
           {type === "sales" && (
             <div className="flex flex-col gap-1">
-              <Label htmlFor="customer">Sold to</Label>
+              <Label htmlFor="customer">{r.page.soldTo}</Label>
               <Select id="customer" name="customer" defaultValue={customer ?? ""} className="w-52">
-                <option value="">All customers</option>
-                {(Object.keys(customerTypeLabel) as (keyof typeof customerTypeLabel)[]).map((c) => (
+                <option value="">{r.page.allCustomers}</option>
+                {(Object.keys(t.common.customerType) as (keyof typeof t.common.customerType)[]).map((c) => (
                   <option key={c} value={c}>
-                    {customerTypeLabel[c]}
+                    {t.common.customerType[c]}
                   </option>
                 ))}
               </Select>
@@ -225,18 +228,18 @@ export default async function ReportsPage({
           )}
           {type === "expenses" && (
             <div className="flex flex-col gap-1">
-              <Label htmlFor="category">Category</Label>
+              <Label htmlFor="category">{r.page.category}</Label>
               <Select id="category" name="category" defaultValue={category ?? ""} className="w-48">
-                <option value="">All categories</option>
+                <option value="">{r.page.allCategories}</option>
                 {EXPENSE_CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>
-                    {c.label}
+                    {t.common.expenseCategory[c.value].label}
                   </option>
                 ))}
               </Select>
             </div>
           )}
-          <Button type="submit">Generate</Button>
+          <Button type="submit">{r.page.generate}</Button>
         </form>
       </div>
 

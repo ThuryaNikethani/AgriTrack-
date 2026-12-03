@@ -1,4 +1,5 @@
-import { format } from "date-fns";
+import type { Locale } from "@/i18n/config";
+import { formatters } from "@/i18n/format";
 
 /** Shared report types and cell formatting (used by the web preview, PDF and Excel). */
 
@@ -23,6 +24,8 @@ export type ReportSection = {
 
 export type Report = {
   type: string;
+  /** Language the report was written in. */
+  locale: Locale;
   title: string;
   /** Period + filters on one line (used by Excel and as a fallback). */
   subtitle: string;
@@ -43,11 +46,11 @@ export function isNumericFormat(f?: CellFormat) {
   return f === "currency" || f === "kg" || f === "number" || f === "percent";
 }
 
-export function formatCell(value: ReportCell | undefined, f: CellFormat = "text"): string {
+export function formatCell(value: ReportCell | undefined, f: CellFormat = "text", locale: Locale = "en"): string {
   if (value === null || value === undefined || value === "") return "-";
   switch (f) {
     case "date":
-      return format(new Date(value), "dd MMM yyyy");
+      return formatters(locale).date(value);
     case "currency":
       return `LKR ${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     case "kg":

@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from "fs";
 import path from "path";
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { formatCell, isNumericFormat, type Report, type ReportSection } from "@/lib/report-format";
+import { renderReportPdfHtml } from "@/lib/report-pdf-html";
+import { dictionaries } from "@/i18n/dictionaries";
 
 const GREEN = "#1d632d";
 
@@ -49,7 +51,7 @@ const styles = StyleSheet.create({
   footer: { position: "absolute", bottom: 14, left: 28, right: 28, fontSize: 7, color: "#9ca3af", flexDirection: "row", justifyContent: "space-between" },
 });
 
-function Section({ section }: { section: ReportSection }) {
+function Section({ section, noRecords }: { section: ReportSection; noRecords: string }) {
   return (
     <View wrap>
       {section.title && <Text style={styles.sectionTitle}>{section.title}</Text>}
@@ -61,7 +63,7 @@ function Section({ section }: { section: ReportSection }) {
             </Text>
           ))}
         </View>
-        {section.rows.length === 0 && <Text style={styles.empty}>No records for this period.</Text>}
+        {section.rows.length === 0 && <Text style={styles.empty}>{noRecords}</Text>}
         {section.rows.map((row, i) => (
           <View
             key={i}
@@ -93,6 +95,7 @@ function Section({ section }: { section: ReportSection }) {
 }
 
 function ReportDocument({ report, logo }: { report: Report; logo: string | null }) {
+  const l = dictionaries[report.locale].reports.letterhead;
   const wide = report.sections.some((s) => s.columns.length > 6);
   return (
     <Document title={report.title} author="Athukorala Group - AgriTrack">
@@ -101,13 +104,13 @@ function ReportDocument({ report, logo }: { report: Report; logo: string | null 
           {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop */}
           {logo ? <Image src={logo} style={styles.logo} /> : <View style={styles.headerSpacer} />}
           <View style={styles.headerText}>
-            <Text style={styles.company}>ATHUKORALA GROUP (PVT) LTD</Text>
+            <Text style={styles.company}>{l.company}</Text>
             <Text style={styles.title}>
               {report.title} · {report.period}
             </Text>
             <Text style={styles.printed}>
-              Printed on: {report.generatedAt}
-              {report.printedBy ? ` | Printed by: ${report.printedBy}` : ""}
+              {l.printedOn}: {report.generatedAt}
+              {report.printedBy ? ` | ${l.printedBy}: ${report.printedBy}` : ""}
             </Text>
           </View>
           <View style={styles.headerSpacer} />
@@ -125,7 +128,7 @@ function ReportDocument({ report, logo }: { report: Report; logo: string | null 
         </View>
 
         {report.sections.map((section, i) => (
-          <Section key={i} section={section} />
+          <Section key={i} section={section} noRecords={l.noRecords} />
         ))}
 
         {report.notes?.map((n) => (
@@ -143,6 +146,8 @@ function ReportDocument({ report, logo }: { report: Report; logo: string | null 
   );
 }
 
+/** English PDFs use react-pdf; Sinhala PDFs are printed by headless Chrome (correct Sinhala letters). */
 export async function renderReportPdf(report: Report): Promise<Buffer> {
+  if (report.locale === "si") return renderReportPdfHtml(report);
   return renderToBuffer(<ReportDocument report={report} logo={loadLogo()} />);
 }

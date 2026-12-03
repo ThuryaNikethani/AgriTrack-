@@ -4,6 +4,7 @@ import { printedByLabel } from "@/lib/session";
 import { buildReport } from "@/lib/reports";
 import { renderReportPdf } from "@/lib/report-pdf";
 import { renderReportExcel } from "@/lib/report-excel";
+import { getLocale } from "@/i18n/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ form
   }
 
   const sp = new URL(request.url).searchParams;
+  const locale = await getLocale();
   const report = await buildReport({
     type: sp.get("type") ?? undefined,
     from: sp.get("from") ?? undefined,
@@ -26,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ form
     batchId: sp.get("batchId") ?? undefined,
     customer: sp.get("customer") ?? undefined,
     category: sp.get("category") ?? undefined,
-  }, printedByLabel(session.user));
+  }, printedByLabel(session.user, locale), locale);
 
   const fileBase = `agritrack-${report.type}-${new Date().toISOString().slice(0, 10)}`;
 

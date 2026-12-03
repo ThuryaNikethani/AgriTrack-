@@ -12,7 +12,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { DeleteButton } from "@/components/form-helpers";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { cropStatusVariant } from "@/lib/crops";
-import { cropName } from "@/lib/vegetables";
 import { getT } from "@/i18n/server";
 import { prisma } from "@/lib/prisma";
 import type { Dictionary } from "@/i18n/dictionaries";

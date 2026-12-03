@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
-import type { CellFormat, Report } from "@/lib/report-format";
+import { formatCell, type CellFormat, type Report } from "@/lib/report-format";
+import { dictionaries } from "@/i18n/dictionaries";
 
 const NUM_FORMATS: Partial<Record<CellFormat, string>> = {
   currency: '"LKR" #,##0.00',
@@ -13,6 +14,7 @@ const GREEN = "FF1D632D";
 const FILLS = { danger: "FFFEE2E2", warning: "FFFEF3C7" } as const;
 
 export async function renderReportExcel(report: Report): Promise<Buffer> {
+  const l = dictionaries[report.locale].reports.letterhead;
   const wb = new ExcelJS.Workbook();
   wb.creator = "AgriTrack";
   wb.created = new Date();
@@ -28,10 +30,10 @@ export async function renderReportExcel(report: Report): Promise<Buffer> {
     row.alignment = { horizontal: "center" };
     return row;
   };
-  centred("ATHUKORALA GROUP (PVT) LTD", { bold: true, size: 18, color: { argb: GREEN } }).height = 26;
+  centred(l.company, { bold: true, size: 18, color: { argb: GREEN } }).height = 26;
   centred(`${report.title} · ${report.period}`, { bold: true, size: 13 });
   centred(
-    `Printed on: ${report.generatedAt}${report.printedBy ? ` | Printed by: ${report.printedBy}` : ""}`,
+    `${l.printedOn}: ${report.generatedAt}${report.printedBy ? ` | ${l.printedBy}: ${report.printedBy}` : ""}`,
     { size: 10, color: { argb: "FF4B5563" } },
   );
   if (report.filters.length) centred(report.filters.join(" | "), { size: 10, italic: true });
@@ -59,13 +61,14 @@ export async function renderReportExcel(report: Report): Promise<Buffer> {
       const values = section.columns.map((c) => {
         const v = r[c.key];
         if (v === null || v === undefined) return null;
-        if (c.format === "date") return new Date(v);
+        // Sinhala month names are written as text; English dates stay real Excel dates.
+        if (c.format === "date") return report.locale === "si" ? formatCell(v, "date", "si") : new Date(v);
         return v;
       });
       const row = ws.addRow(values);
       section.columns.forEach((c, i) => {
         const fmt = c.format ? NUM_FORMATS[c.format] : undefined;
-        if (fmt) row.getCell(i + 1).numFmt = fmt;
+        if (fmt && !(c.format === "date" && report.locale === "si")) row.getCell(i + 1).numFmt = fmt;
       });
       if (r._highlight) {
         row.eachCell({ includeEmpty: true }, (cell, col) => {

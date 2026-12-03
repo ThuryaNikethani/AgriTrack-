@@ -1,14 +1,17 @@
-import { endOfMonth, format, startOfDay, startOfYear, subYears } from "date-fns";
+import { endOfMonth, startOfDay, startOfYear, subYears } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import { cropLabel } from "@/lib/crops";
 import { parseDateRange, type DateRange } from "@/lib/date-range";
 import type { CustomerType, ExpenseCategory } from "@prisma/client";
-import { EXPENSE_CATEGORIES, expenseCategoryLabel } from "@/lib/expenses";
+import { EXPENSE_CATEGORIES } from "@/lib/expenses";
 import { getCropProfitability, getFinancialSummary, getPeriodSeries } from "@/lib/finance";
-import { getQuantity, getTiming, isCompleted, timingBadge, quantityBadge } from "@/lib/harvest";
-import { customerTypeLabel } from "@/lib/sales";
-import { getStockStatus, stockBadge } from "@/lib/stock";
-import { enumLabel, toNumber } from "@/lib/utils";
+import { getQuantity, getTiming, isCompleted } from "@/lib/harvest";
+import { getStockStatus } from "@/lib/stock";
+import { toNumber } from "@/lib/utils";
+import { cropName } from "@/lib/vegetables";
+import type { Locale } from "@/i18n/config";
+import { dictionaries } from "@/i18n/dictionaries";
+import { REPORT_LABELS_SI } from "@/i18n/messages/reports";
 import { formatLkr, type Report, type ReportColumn, type ReportRow } from "@/lib/report-format";
 import { matchPreset } from "@/lib/report-periods";
 import { getBatchSummaries, type BatchCropRow } from "@/lib/batches";
@@ -109,45 +112,40 @@ export function resolveReportParams(params: ReportParams) {
   return { type, range, cropId, batchId, customer, category };
 }
 
-function subtitle(range: DateRange, filters: string[] = []) {
+function subtitle(range: DateRange, locale: Locale, filters: string[] = []) {
+  const t = dictionaries[locale];
   const sameDay = range.fromInput === range.toInput;
-  const dates = sameDay
-    ? format(range.from, "dd MMM yyyy")
-    : `${format(range.from, "dd MMM yyyy")} - ${format(range.to, "dd MMM yyyy")}`;
+  const dates = sameDay ? t.fmt.date(range.from) : `${t.fmt.date(range.from)} - ${t.fmt.date(range.to)}`;
   const preset = matchPreset(range.fromInput, range.toInput);
-  const period = preset ? `${preset.label} (${dates})` : dates;
+  const period = preset ? `${t.reports.presets[preset.key as keyof typeof t.reports.presets]} (${dates})` : dates;
   return [period, ...filters].join(" | ");
 }
 
 /** Letterhead period: "November 2026", "2026", "23 November 2026" or a date range. */
-function periodLabel(range: DateRange): string {
+function periodLabel(range: DateRange, locale: Locale): string {
+  const fmt = dictionaries[locale].fmt;
   const { from, to } = range;
   const sameDay = range.fromInput === range.toInput;
-  if (sameDay) return format(from, "d MMMM yyyy");
+  if (sameDay) return fmt.date(from);
   const fullMonth =
     from.getDate() === 1 &&
     from.getMonth() === to.getMonth() &&
     from.getFullYear() === to.getFullYear() &&
     to.getDate() === endOfMonth(from).getDate();
-  if (fullMonth) return format(from, "MMMM yyyy");
+  if (fullMonth) return fmt.monthYear(from);
   const fullYear =
     range.fromInput === `${from.getFullYear()}-01-01` && range.toInput === `${from.getFullYear()}-12-31`;
-  if (fullYear) return format(from, "yyyy");
-  return `${format(from, "d MMM yyyy")} - ${format(to, "d MMM yyyy")}`;
-}
-
-/** Current time in Sri Lanka, e.g. "23 Nov 2026 · 2:36 PM". */
-function printedAt(): string {
-  const tz = "Asia/Colombo";
-  const now = new Date();
-  const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: tz }).format(now);
-  const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }).format(now);
-  return `${date} · ${time}`;
+  if (fullYear) return String(from.getFullYear());
+  return `${fmt.date(from)} - ${fmt.date(to)}`;
 }
 
 const sum = (rows: ReportRow[], key: string) => rows.reduce((s, r) => s + toNumber(r[key]), 0);
 
-export async function buildReport(params: ReportParams, printedBy?: string): Promise<Report> {
+export async function buildReport(params: ReportParams, printedBy?: string, locale: Locale = "en"): Promise<Report> {
+  const t = dictionaries[locale];
+  /** Fixed labels in the report's language. */
+  const L = (text: string) => (locale === "si" ? (REPORT_LABELS_SI[text] ?? text) : text);
+  const label = (crop: { name: string; variety?: string | null; bedLocation?: string | null }) => cropLabel(crop, locale);
   const { type, range, cropId, batchId, customer, category } = resolveReportParams(params);
   const [crop, batch] = await Promise.all([
     cropId ? prisma.crop.findUnique({ where: { id: cropId } }) : null,
@@ -156,19 +154,20 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
   // One crop, the crops of one batch, or no crop filter.
   const cropFilter = cropId ?? (batch ? { in: batch.crops.map((c) => c.id) } : undefined);
   const filters = [
-    batch ? `Batch: ${batch.name}` : null,
-    crop ? `Crop: ${cropLabel(crop)}` : null,
-    customer ? `Sold to: ${customerTypeLabel[customer]}` : null,
-    category ? `Category: ${expenseCategoryLabel[category]}` : null,
+    batch ? t.reports.filter.batch(batch.name) : null,
+    crop ? t.reports.filter.crop(label(crop)) : null,
+    customer ? t.reports.filter.soldTo(t.common.customerType[customer]) : null,
+    category ? t.reports.filter.category(t.common.expenseCategory[category].label) : null,
   ].filter((f): f is string => f !== null);
   const snapshot = reportConfig(type).snapshot;
   const base = {
     type,
-    title: REPORT_TYPES[type].label,
-    subtitle: snapshot ? [`As at ${format(new Date(), "dd MMM yyyy")}`, ...filters].join(" | ") : subtitle(range, filters),
-    period: snapshot ? `As at ${format(new Date(), "d MMMM yyyy")}` : periodLabel(range),
+    locale,
+    title: t.reports.types[type],
+    subtitle: snapshot ? [t.reports.asAt(t.fmt.date(new Date())), ...filters].join(" | ") : subtitle(range, locale, filters),
+    period: snapshot ? t.reports.asAt(t.fmt.date(new Date())) : periodLabel(range, locale),
     filters,
-    generatedAt: printedAt(),
+    generatedAt: t.fmt.dateTime(new Date()),
     printedBy,
   };
   const dates = { gte: range.from, lte: range.to };
@@ -192,8 +191,8 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
         prisma.harvest.count({ where: { actualDate: dates, cropId: cropFilter } }),
       ]);
       const cropRows: ReportRow[] = crops.map((c) => ({
-        crop: cropLabel(c),
-        status: enumLabel(c.status),
+        crop: label(c),
+        status: t.common.cropStatus[c.status],
         planted: c.plantedDate.toISOString(),
         expectedHarvest: c.expectedHarvestDate.toISOString(),
         plants: c.plantedQuantity,
@@ -201,7 +200,7 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       }));
       const usageRows: ReportRow[] = usages.map((u) => ({
         date: u.date.toISOString(),
-        crop: cropLabel(u.crop),
+        crop: label(u.crop),
         fertilizer: u.fertilizer.name,
         quantity: `${u.quantity} ${u.fertilizer.unit}`,
         notes: u.notes,
@@ -209,31 +208,31 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       return {
         ...base,
         summary: [
-          { label: "Active crops", value: String(crops.filter((c) => c.status === "GROWING" || c.status === "HARVESTING").length) },
-          { label: "Fertilizer applications", value: String(usages.length) },
-          { label: "Harvests recorded", value: String(harvests) },
+          { label: L("Active crops"), value: String(crops.filter((c) => c.status === "GROWING" || c.status === "HARVESTING").length) },
+          { label: L("Fertilizer applications"), value: String(usages.length) },
+          { label: L("Harvests recorded"), value: String(harvests) },
         ],
         sections: [
           {
-            title: "Crops in the polytunnel",
+            title: L("Crops in the polytunnel"),
             columns: [
-              { key: "crop", header: "Crop" },
-              { key: "status", header: "Status" },
-              { key: "planted", header: "Planted", format: "date" },
-              { key: "expectedHarvest", header: "Expected harvest", format: "date" },
-              { key: "plants", header: "Plants", format: "number" },
-              { key: "expectedYield", header: "Expected yield", format: "kg" },
+              { key: "crop", header: L("Crop") },
+              { key: "status", header: L("Status") },
+              { key: "planted", header: L("Planted"), format: "date" },
+              { key: "expectedHarvest", header: L("Expected harvest"), format: "date" },
+              { key: "plants", header: L("Plants"), format: "number" },
+              { key: "expectedYield", header: L("Expected yield"), format: "kg" },
             ],
             rows: cropRows,
           },
           {
-            title: "Fertilizer applied",
+            title: L("Fertilizer applied"),
             columns: [
-              { key: "date", header: "Date", format: "date" },
-              { key: "crop", header: "Crop" },
-              { key: "fertilizer", header: "Fertilizer" },
-              { key: "quantity", header: "Quantity" },
-              { key: "notes", header: "Notes" },
+              { key: "date", header: L("Date"), format: "date" },
+              { key: "crop", header: L("Crop") },
+              { key: "fertilizer", header: L("Fertilizer") },
+              { key: "quantity", header: L("Quantity") },
+              { key: "notes", header: L("Notes") },
             ],
             rows: usageRows,
           },
@@ -251,14 +250,14 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
         const timing = getTiming(h);
         const qty = getQuantity(h);
         return {
-          crop: cropLabel(h.crop),
+          crop: label(h.crop),
           scheduled: h.scheduledDate.toISOString(),
           expected: h.expectedQuantityKg,
           harvested: h.actualDate?.toISOString() ?? null,
           actual: h.actualQuantityKg,
           variance: qty ? qty.variancePct : null,
-          timing: timingBadge[timing.status].label(timing.days),
-          quantity: qty ? quantityBadge[qty.status].label : null,
+          timing: t.common.harvestTiming[timing.status](timing.days),
+          quantity: qty ? t.common.harvestQuantity[qty.status] : null,
           _highlight:
             timing.status === "OVERDUE" || timing.status === "LATE" || qty?.status === "BELOW"
               ? "danger"
@@ -271,29 +270,29 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       return {
         ...base,
         summary: [
-          { label: "Harvests", value: String(harvests.length) },
-          { label: "Completed", value: String(completed.length) },
-          { label: "Total harvested", value: `${sum(rows, "actual").toFixed(2)} kg` },
-          { label: "Late / overdue", value: String(harvests.filter((h) => ["LATE", "OVERDUE"].includes(getTiming(h).status)).length) },
-          { label: "Below target", value: String(harvests.filter((h) => getQuantity(h)?.status === "BELOW").length) },
+          { label: L("Harvests"), value: String(harvests.length) },
+          { label: L("Completed"), value: String(completed.length) },
+          { label: L("Total harvested"), value: `${sum(rows, "actual").toFixed(2)} kg` },
+          { label: L("Late / overdue"), value: String(harvests.filter((h) => ["LATE", "OVERDUE"].includes(getTiming(h).status)).length) },
+          { label: L("Below target"), value: String(harvests.filter((h) => getQuantity(h)?.status === "BELOW").length) },
         ],
         sections: [
           {
             columns: [
-              { key: "crop", header: "Crop" },
-              { key: "scheduled", header: "Scheduled", format: "date" },
-              { key: "expected", header: "Expected", format: "kg" },
-              { key: "harvested", header: "Harvested on", format: "date" },
-              { key: "actual", header: "Actual", format: "kg" },
-              { key: "variance", header: "Variance", format: "percent" },
-              { key: "timing", header: "Timing" },
-              { key: "quantity", header: "Quantity status" },
+              { key: "crop", header: L("Crop") },
+              { key: "scheduled", header: L("Scheduled"), format: "date" },
+              { key: "expected", header: L("Expected"), format: "kg" },
+              { key: "harvested", header: L("Harvested on"), format: "date" },
+              { key: "actual", header: L("Actual"), format: "kg" },
+              { key: "variance", header: L("Variance"), format: "percent" },
+              { key: "timing", header: L("Timing") },
+              { key: "quantity", header: L("Quantity status") },
             ],
             rows,
-            totals: { crop: "Total", expected: sum(rows, "expected"), actual: sum(rows, "actual") },
+            totals: { crop: L("Total"), expected: sum(rows, "expected"), actual: sum(rows, "actual") },
           },
         ],
-        notes: ["Highlighted rows: overdue, late or below the expected quantity."],
+        notes: [L("Highlighted rows: overdue, late or below the expected quantity.")],
       };
     }
 
@@ -305,35 +304,35 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       });
       const rows: ReportRow[] = sales.map((s) => ({
         date: s.saleDate.toISOString(),
-        crop: cropLabel(s.crop),
+        crop: label(s.crop),
         quantity: s.quantityKg,
         unitPrice: toNumber(s.unitPrice),
         total: toNumber(s.totalAmount),
-        customer: customerTypeLabel[s.customerType] + (s.customerName ? ` (${s.customerName})` : ""),
+        customer: t.common.customerType[s.customerType] + (s.customerName ? ` (${s.customerName})` : ""),
       }));
       const byType = (t: string) =>
         sales.filter((s) => s.customerType === t).reduce((a, s) => a + toNumber(s.totalAmount), 0);
       return {
         ...base,
         summary: [
-          { label: "Total revenue", value: formatLkr(sum(rows, "total")) },
-          { label: "Quantity sold", value: `${sum(rows, "quantity").toFixed(2)} kg` },
-          { label: "Villa", value: formatLkr(byType("VILLA")) },
-          { label: "Tea Factory", value: formatLkr(byType("TEA_FACTORY")) },
-          { label: "External", value: formatLkr(byType("EXTERNAL")) },
+          { label: L("Total revenue"), value: formatLkr(sum(rows, "total")) },
+          { label: L("Quantity sold"), value: `${sum(rows, "quantity").toFixed(2)} kg` },
+          { label: L("Villa"), value: formatLkr(byType("VILLA")) },
+          { label: L("Tea Factory"), value: formatLkr(byType("TEA_FACTORY")) },
+          { label: L("External"), value: formatLkr(byType("EXTERNAL")) },
         ],
         sections: [
           {
             columns: [
-              { key: "date", header: "Date", format: "date" },
-              { key: "crop", header: "Vegetable" },
-              { key: "quantity", header: "Quantity", format: "kg" },
-              { key: "unitPrice", header: "Unit price", format: "currency" },
-              { key: "total", header: "Total", format: "currency" },
-              { key: "customer", header: "Sold to" },
+              { key: "date", header: L("Date"), format: "date" },
+              { key: "crop", header: L("Vegetable") },
+              { key: "quantity", header: L("Quantity"), format: "kg" },
+              { key: "unitPrice", header: L("Unit price"), format: "currency" },
+              { key: "total", header: L("Total"), format: "currency" },
+              { key: "customer", header: L("Sold to") },
             ],
             rows,
-            totals: { date: "Total", quantity: sum(rows, "quantity"), total: sum(rows, "total") },
+            totals: { date: L("Total"), quantity: sum(rows, "quantity"), total: sum(rows, "total") },
           },
         ],
       };
@@ -347,16 +346,16 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       });
       const rows: ReportRow[] = expenses.map((e) => ({
         date: e.date.toISOString(),
-        category: expenseCategoryLabel[e.category],
+        category: t.common.expenseCategory[e.category].label,
         description: e.description,
-        crop: e.crop ? cropLabel(e.crop) : "General",
+        crop: e.crop ? label(e.crop) : L("General"),
         amount: toNumber(e.amount),
       }));
       const categories = [...new Set(rows.map((r) => String(r.category)))];
       return {
         ...base,
         summary: [
-          { label: "Total expenses", value: formatLkr(sum(rows, "amount")) },
+          { label: L("Total expenses"), value: formatLkr(sum(rows, "amount")) },
           ...categories.map((c) => ({
             label: c,
             value: formatLkr(sum(rows.filter((r) => r.category === c), "amount")),
@@ -365,14 +364,14 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
         sections: [
           {
             columns: [
-              { key: "date", header: "Date", format: "date" },
-              { key: "category", header: "Category" },
-              { key: "description", header: "Description" },
-              { key: "crop", header: "Crop" },
-              { key: "amount", header: "Amount", format: "currency" },
+              { key: "date", header: L("Date"), format: "date" },
+              { key: "category", header: L("Category") },
+              { key: "description", header: L("Description") },
+              { key: "crop", header: L("Crop") },
+              { key: "amount", header: L("Amount"), format: "currency" },
             ],
             rows,
-            totals: { date: "Total", amount: sum(rows, "amount") },
+            totals: { date: L("Total"), amount: sum(rows, "amount") },
           },
         ],
       };
@@ -382,8 +381,8 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
     case "annual-financial": {
       const g = type === "monthly-financial" ? "month" : "year";
       const [series, summary] = await Promise.all([
-        getPeriodSeries(range.from, range.to, g),
-        getFinancialSummary(range.from, range.to),
+        getPeriodSeries(range.from, range.to, g, locale),
+        getFinancialSummary(range.from, range.to, locale),
       ]);
       const rows: ReportRow[] = series.map((r) => ({
         period: r.label,
@@ -395,46 +394,46 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       return {
         ...base,
         summary: [
-          { label: "Total revenue", value: formatLkr(summary.totalRevenue) },
-          { label: "Total expenses", value: formatLkr(summary.totalExpenses) },
-          { label: summary.netProfit >= 0 ? "Net profit" : "Net loss", value: formatLkr(summary.netProfit) },
+          { label: L("Total revenue"), value: formatLkr(summary.totalRevenue) },
+          { label: L("Total expenses"), value: formatLkr(summary.totalExpenses) },
+          { label: summary.netProfit >= 0 ? "Net profit" : L("Net loss"), value: formatLkr(summary.netProfit) },
         ],
         sections: [
           {
-            title: g === "month" ? "Monthly summary" : "Annual summary",
+            title: g === "month" ? "Monthly summary" : L("Annual summary"),
             columns: [
-              { key: "period", header: g === "month" ? "Month" : "Year" },
-              { key: "revenue", header: "Income", format: "currency" },
-              { key: "expenses", header: "Expenses", format: "currency" },
-              { key: "profit", header: "Net profit / loss", format: "currency" },
+              { key: "period", header: g === "month" ? "Month" : L("Year") },
+              { key: "revenue", header: L("Income"), format: "currency" },
+              { key: "expenses", header: L("Expenses"), format: "currency" },
+              { key: "profit", header: L("Net profit / loss"), format: "currency" },
             ],
             rows,
             totals: {
-              period: "Total",
+              period: L("Total"),
               revenue: summary.totalRevenue,
               expenses: summary.totalExpenses,
               profit: summary.netProfit,
             },
           },
           {
-            title: "Income by customer",
+            title: L("Income by customer"),
             columns: [
-              { key: "label", header: "Customer" },
-              { key: "quantityKg", header: "Quantity", format: "kg" },
-              { key: "revenue", header: "Income", format: "currency" },
+              { key: "label", header: L("Customer") },
+              { key: "quantityKg", header: L("Quantity"), format: "kg" },
+              { key: "revenue", header: L("Income"), format: "currency" },
             ],
             rows: summary.revenueByCustomer.map((r) => ({ label: r.label, quantityKg: r.quantityKg, revenue: r.revenue })),
           },
           {
-            title: "Expenses by category",
+            title: L("Expenses by category"),
             columns: [
-              { key: "label", header: "Category" },
-              { key: "amount", header: "Amount", format: "currency" },
+              { key: "label", header: L("Category") },
+              { key: "amount", header: L("Amount"), format: "currency" },
             ],
             rows: summary.expenseByCategory.map((e) => ({ label: e.label, amount: e.amount })),
           },
         ],
-        notes: ["Highlighted periods made a loss."],
+        notes: [L("Highlighted periods made a loss.")],
       };
     }
 
@@ -456,8 +455,8 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
         const achievement = c.expectedYieldKg > 0 ? (harvested / c.expectedYieldKg) * 100 : null;
         const p = profitMap.get(c.id);
         return {
-          crop: cropLabel(c),
-          status: enumLabel(c.status),
+          crop: label(c),
+          status: t.common.cropStatus[c.status],
           expectedYield: c.expectedYieldKg,
           harvested,
           achievement,
@@ -471,28 +470,28 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       return {
         ...base,
         summary: [
-          { label: "Crops", value: String(rows.length) },
-          { label: "Total harvested", value: `${sum(rows, "harvested").toFixed(2)} kg` },
-          { label: "Total revenue", value: formatLkr(sum(rows, "revenue")) },
-          { label: "Total crop profit", value: formatLkr(sum(rows, "profit")) },
+          { label: L("Crops"), value: String(rows.length) },
+          { label: L("Total harvested"), value: `${sum(rows, "harvested").toFixed(2)} kg` },
+          { label: L("Total revenue"), value: formatLkr(sum(rows, "revenue")) },
+          { label: L("Total crop profit"), value: formatLkr(sum(rows, "profit")) },
         ],
         sections: [
           {
             columns: [
-              { key: "crop", header: "Crop" },
-              { key: "status", header: "Status" },
-              { key: "expectedYield", header: "Expected yield", format: "kg" },
-              { key: "harvested", header: "Harvested", format: "kg" },
-              { key: "achievement", header: "Yield achieved", format: "percent" },
-              { key: "onTime", header: "On-time harvests", format: "percent" },
-              { key: "below", header: "Below target", format: "number" },
-              { key: "revenue", header: "Revenue", format: "currency" },
-              { key: "profit", header: "Profit / loss", format: "currency" },
+              { key: "crop", header: L("Crop") },
+              { key: "status", header: L("Status") },
+              { key: "expectedYield", header: L("Expected yield"), format: "kg" },
+              { key: "harvested", header: L("Harvested"), format: "kg" },
+              { key: "achievement", header: L("Yield achieved"), format: "percent" },
+              { key: "onTime", header: L("On-time harvests"), format: "percent" },
+              { key: "below", header: L("Below target"), format: "number" },
+              { key: "revenue", header: L("Revenue"), format: "currency" },
+              { key: "profit", header: L("Profit / loss"), format: "currency" },
             ],
             rows,
           },
         ],
-        notes: ["Highlighted crops had below-target harvests or made a loss."],
+        notes: [L("Highlighted crops had below-target harvests or made a loss.")],
       };
     }
 
@@ -505,8 +504,8 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       const rows: ReportRow[] = usages.map((u) => ({
         date: u.date.toISOString(),
         fertilizer: u.fertilizer.name,
-        type: enumLabel(u.fertilizer.type),
-        crop: cropLabel(u.crop),
+        type: t.common.fertilizerType[u.fertilizer.type],
+        crop: label(u.crop),
         quantity: u.quantity,
         unit: u.fertilizer.unit,
       }));
@@ -520,29 +519,29 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       return {
         ...base,
         summary: [
-          { label: "Applications", value: String(usages.length) },
-          { label: "Fertilizer types used", value: String(totals.size) },
+          { label: L("Applications"), value: String(usages.length) },
+          { label: L("Fertilizer types used"), value: String(totals.size) },
         ],
         sections: [
           {
-            title: "Usage by fertilizer",
+            title: L("Usage by fertilizer"),
             columns: [
-              { key: "name", header: "Fertilizer" },
-              { key: "uses", header: "Applications", format: "number" },
-              { key: "quantity", header: "Total used", format: "number" },
-              { key: "unit", header: "Unit" },
+              { key: "name", header: L("Fertilizer") },
+              { key: "uses", header: L("Applications"), format: "number" },
+              { key: "quantity", header: L("Total used"), format: "number" },
+              { key: "unit", header: L("Unit") },
             ],
             rows: [...totals.values()].map((t) => ({ ...t })),
           },
           {
-            title: "Usage log",
+            title: L("Usage log"),
             columns: [
-              { key: "date", header: "Date", format: "date" },
-              { key: "fertilizer", header: "Fertilizer" },
-              { key: "type", header: "Type" },
-              { key: "crop", header: "Crop" },
-              { key: "quantity", header: "Quantity", format: "number" },
-              { key: "unit", header: "Unit" },
+              { key: "date", header: L("Date"), format: "date" },
+              { key: "fertilizer", header: L("Fertilizer") },
+              { key: "type", header: L("Type") },
+              { key: "crop", header: L("Crop") },
+              { key: "quantity", header: L("Quantity"), format: "number" },
+              { key: "unit", header: L("Unit") },
             ],
             rows,
           },
@@ -551,15 +550,15 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
     }
 
     case "profit-loss": {
-      const summary = await getFinancialSummary(range.from, range.to);
+      const summary = await getFinancialSummary(range.from, range.to, locale);
       const rows: ReportRow[] = [
-        ...summary.revenueByCustomer.map((r) => ({ section: "Income", item: `Sales - ${r.label}`, amount: r.revenue })),
-        { section: "Income", item: "Total income", amount: summary.totalRevenue, _highlight: null },
-        ...summary.expenseByCategory.map((e) => ({ section: "Expenses", item: e.label, amount: e.amount })),
-        { section: "Expenses", item: "Total expenses", amount: summary.totalExpenses },
+        ...summary.revenueByCustomer.map((r) => ({ section: L("Income"), item: t.reports.salesItem(r.label), amount: r.revenue })),
+        { section: L("Income"), item: L("Total income"), amount: summary.totalRevenue, _highlight: null },
+        ...summary.expenseByCategory.map((e) => ({ section: L("Expenses"), item: e.label, amount: e.amount })),
+        { section: L("Expenses"), item: L("Total expenses"), amount: summary.totalExpenses },
         {
-          section: "Result",
-          item: summary.netProfit >= 0 ? "Net profit" : "Net loss",
+          section: L("Result"),
+          item: summary.netProfit >= 0 ? "Net profit" : L("Net loss"),
           amount: summary.netProfit,
           _highlight: summary.netProfit < 0 ? "danger" : null,
         },
@@ -567,22 +566,22 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       return {
         ...base,
         summary: [
-          { label: "Total income", value: formatLkr(summary.totalRevenue) },
-          { label: "Total expenses", value: formatLkr(summary.totalExpenses) },
-          { label: summary.netProfit >= 0 ? "Net profit" : "Net loss", value: formatLkr(summary.netProfit) },
-          { label: "Profit margin", value: summary.margin == null ? "-" : `${summary.margin}%` },
+          { label: L("Total income"), value: formatLkr(summary.totalRevenue) },
+          { label: L("Total expenses"), value: formatLkr(summary.totalExpenses) },
+          { label: summary.netProfit >= 0 ? "Net profit" : L("Net loss"), value: formatLkr(summary.netProfit) },
+          { label: L("Profit margin"), value: summary.margin == null ? "-" : `${summary.margin}%` },
         ],
         sections: [
           {
             columns: [
-              { key: "section", header: "Section" },
-              { key: "item", header: "Item" },
-              { key: "amount", header: "Amount", format: "currency" },
+              { key: "section", header: L("Section") },
+              { key: "item", header: L("Item") },
+              { key: "amount", header: L("Amount"), format: "currency" },
             ],
             rows,
           },
         ],
-        notes: ["Net Profit = Total Revenue - Total Expenses"],
+        notes: [L("Net Profit = Total Revenue - Total Expenses")],
       };
     }
 
@@ -594,7 +593,7 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
           batch: b.name,
           started: b.startDate.toISOString(),
           ends: b.endDate?.toISOString() ?? null,
-          status: b.active ? "Active" : "Finished",
+          status: b.active ? "Active" : L("Finished"),
           crops: b.totals.crops,
           plants: b.totals.plants,
           harvested: b.totals.harvestedKg,
@@ -607,29 +606,29 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
         return {
           ...base,
           summary: [
-            { label: "Batches", value: String(rows.length) },
-            { label: "Total harvested", value: `${sum(rows, "harvested").toFixed(2)} kg` },
-            { label: "Total revenue", value: formatLkr(sum(rows, "revenue")) },
-            { label: "Total profit", value: formatLkr(sum(rows, "profit")) },
+            { label: L("Batches"), value: String(rows.length) },
+            { label: L("Total harvested"), value: `${sum(rows, "harvested").toFixed(2)} kg` },
+            { label: L("Total revenue"), value: formatLkr(sum(rows, "revenue")) },
+            { label: L("Total profit"), value: formatLkr(sum(rows, "profit")) },
           ],
           sections: [
             {
               columns: [
-                { key: "batch", header: "Batch" },
-                { key: "started", header: "Started", format: "date" },
-                { key: "ends", header: "Ends", format: "date" },
-                { key: "status", header: "Status" },
-                { key: "crops", header: "Crops", format: "number" },
-                { key: "plants", header: "Plants", format: "number" },
-                { key: "harvested", header: "Harvested", format: "kg" },
-                { key: "expected", header: "Expected", format: "kg" },
-                { key: "revenue", header: "Revenue", format: "currency" },
-                { key: "costs", header: "Costs", format: "currency" },
-                { key: "profit", header: "Profit / loss", format: "currency" },
+                { key: "batch", header: L("Batch") },
+                { key: "started", header: L("Started"), format: "date" },
+                { key: "ends", header: L("Ends"), format: "date" },
+                { key: "status", header: L("Status") },
+                { key: "crops", header: L("Crops"), format: "number" },
+                { key: "plants", header: L("Plants"), format: "number" },
+                { key: "harvested", header: L("Harvested"), format: "kg" },
+                { key: "expected", header: L("Expected"), format: "kg" },
+                { key: "revenue", header: L("Revenue"), format: "currency" },
+                { key: "costs", header: L("Costs"), format: "currency" },
+                { key: "profit", header: L("Profit / loss"), format: "currency" },
               ],
               rows,
               totals: {
-                batch: "Total",
+                batch: L("Total"),
                 crops: sum(rows, "crops"),
                 plants: sum(rows, "plants"),
                 harvested: sum(rows, "harvested"),
@@ -640,16 +639,16 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
               },
             },
           ],
-          notes: ["Choose a batch to see each of its crops. Highlighted batches made a loss."],
+          notes: [L("Choose a batch to see each of its crops. Highlighted batches made a loss.")],
         };
       }
 
       const b = batches[0];
       const toRow = (c: BatchCropRow): ReportRow => ({
-        crop: cropLabel(c),
+        crop: label(c),
         planted: c.plantedDate.toISOString(),
         every: c.harvestIntervalDays,
-        harvests: c.harvestIntervalDays ? `${c.harvestsDone} of ~${c.harvestsPlanned}` : String(c.harvestsDone),
+        harvests: c.harvestIntervalDays ? t.reports.doneOf(c.harvestsDone, c.harvestsPlanned) : String(c.harvestsDone),
         seasonEnd: c.seasonEndDate?.toISOString() ?? null,
         expected: c.expectedYieldKg,
         harvested: c.harvestedKg,
@@ -657,17 +656,17 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
         revenue: c.revenue,
         costs: c.totalCost,
         profit: c.profit,
-        status: enumLabel(c.status),
+        status: t.common.cropStatus[c.status],
         _highlight: c.profit < 0 ? "danger" : null,
       });
       const moneyColumns: ReportColumn[] = [
-        { key: "revenue", header: "Revenue", format: "currency" },
-        { key: "costs", header: "Costs", format: "currency" },
-        { key: "profit", header: "Profit / loss", format: "currency" },
-        { key: "status", header: "Status" },
+        { key: "revenue", header: L("Revenue"), format: "currency" },
+        { key: "costs", header: L("Costs"), format: "currency" },
+        { key: "profit", header: L("Profit / loss"), format: "currency" },
+        { key: "status", header: L("Status") },
       ];
       const totalsOf = (rows: ReportRow[]) => ({
-        crop: "Total",
+        crop: L("Total"),
         expected: sum(rows, "expected"),
         harvested: sum(rows, "harvested"),
         revenue: sum(rows, "revenue"),
@@ -676,51 +675,51 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       });
       const repeated = b?.repeated.map(toRow) ?? [];
       const single = b?.single.map(toRow) ?? [];
-      const ends = b?.endDate ? format(b.endDate, "dd MMM yyyy") : "ongoing";
+      const ends = b?.endDate ? t.fmt.date(b.endDate) : t.reports.ongoing;
       return {
         ...base,
         summary: b
           ? [
-              { label: "Period", value: `${format(b.startDate, "dd MMM yyyy")} - ${ends}` },
-              { label: "Crops", value: `${b.totals.crops} (${b.repeated.length} repeated, ${b.single.length} single)` },
-              { label: "Plants", value: String(b.totals.plants) },
-              { label: "Harvested", value: `${b.totals.harvestedKg.toFixed(2)} of ${b.totals.expectedKg.toFixed(2)} kg` },
-              { label: "Revenue", value: formatLkr(b.totals.revenue) },
-              { label: b.totals.profit >= 0 ? "Profit" : "Loss", value: formatLkr(b.totals.profit) },
+              { label: L("Period"), value: `${t.fmt.date(b.startDate)} - ${ends}` },
+              { label: L("Crops"), value: t.reports.batchCrops(b.totals.crops, b.repeated.length, b.single.length) },
+              { label: L("Plants"), value: String(b.totals.plants) },
+              { label: L("Harvested"), value: t.reports.ofKg(b.totals.harvestedKg.toFixed(2), b.totals.expectedKg.toFixed(2)) },
+              { label: L("Revenue"), value: formatLkr(b.totals.revenue) },
+              { label: b.totals.profit >= 0 ? "Profit" : L("Loss"), value: formatLkr(b.totals.profit) },
             ]
           : [],
         sections: [
           {
-            title: "Repeated harvest crops",
+            title: L("Repeated harvest crops"),
             columns: [
-              { key: "crop", header: "Crop" },
-              { key: "every", header: "Every (days)", format: "number" },
-              { key: "harvests", header: "Harvests" },
-              { key: "seasonEnd", header: "Season ends", format: "date" },
-              { key: "expected", header: "Expected", format: "kg" },
-              { key: "harvested", header: "Harvested", format: "kg" },
-              { key: "achievement", header: "Achieved", format: "percent" },
+              { key: "crop", header: L("Crop") },
+              { key: "every", header: L("Every (days)"), format: "number" },
+              { key: "harvests", header: L("Harvests") },
+              { key: "seasonEnd", header: L("Season ends"), format: "date" },
+              { key: "expected", header: L("Expected"), format: "kg" },
+              { key: "harvested", header: L("Harvested"), format: "kg" },
+              { key: "achievement", header: L("Achieved"), format: "percent" },
               ...moneyColumns,
             ],
             rows: repeated,
             totals: totalsOf(repeated),
           },
           {
-            title: "Single harvest crops",
+            title: L("Single harvest crops"),
             columns: [
-              { key: "crop", header: "Crop" },
-              { key: "planted", header: "Planted", format: "date" },
-              { key: "harvests", header: "Harvests" },
-              { key: "expected", header: "Expected", format: "kg" },
-              { key: "harvested", header: "Harvested", format: "kg" },
-              { key: "achievement", header: "Achieved", format: "percent" },
+              { key: "crop", header: L("Crop") },
+              { key: "planted", header: L("Planted"), format: "date" },
+              { key: "harvests", header: L("Harvests") },
+              { key: "expected", header: L("Expected"), format: "kg" },
+              { key: "harvested", header: L("Harvested"), format: "kg" },
+              { key: "achievement", header: L("Achieved"), format: "percent" },
               ...moneyColumns,
             ],
             rows: single,
             totals: totalsOf(single),
           },
         ],
-        notes: ["Costs are direct expenses plus the estimated fertilizer cost. Highlighted crops made a loss."],
+        notes: [L("Costs are direct expenses plus the estimated fertilizer cost. Highlighted crops made a loss.")],
       };
     }
 
@@ -737,7 +736,7 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       const rows: ReportRow[] = crops.map((c) => {
         const harvested = c.harvests.reduce((s, h) => s + (h.actualQuantityKg ?? 0), 0);
         return {
-          crop: c.name,
+          crop: cropName(c.name, locale),
           scientificName: c.scientificName,
           variety: c.variety,
           bed: c.bedLocation,
@@ -747,7 +746,7 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
           expectedYield: c.expectedYieldKg,
           harvested,
           progress: c.expectedYieldKg > 0 ? (harvested / c.expectedYieldKg) * 100 : null,
-          status: enumLabel(c.status),
+          status: t.common.cropStatus[c.status],
           _highlight: c.status === "FAILED" ? "danger" : null,
         };
       });
@@ -755,38 +754,38 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       return {
         ...base,
         summary: [
-          { label: "Crops", value: String(crops.length) },
-          { label: "Growing", value: String(count("GROWING")) },
-          { label: "Harvesting", value: String(count("HARVESTING")) },
-          { label: "Completed", value: String(count("COMPLETED")) },
-          { label: "Total plants", value: String(crops.reduce((s, c) => s + c.plantedQuantity, 0)) },
-          { label: "Total harvested", value: `${sum(rows, "harvested").toFixed(2)} kg` },
+          { label: L("Crops"), value: String(crops.length) },
+          { label: L("Growing"), value: String(count("GROWING")) },
+          { label: L("Harvesting"), value: String(count("HARVESTING")) },
+          { label: L("Completed"), value: String(count("COMPLETED")) },
+          { label: L("Total plants"), value: String(crops.reduce((s, c) => s + c.plantedQuantity, 0)) },
+          { label: L("Total harvested"), value: `${sum(rows, "harvested").toFixed(2)} kg` },
         ],
         sections: [
           {
             columns: [
-              { key: "crop", header: "Vegetable" },
-              { key: "scientificName", header: "Scientific name" },
-              { key: "variety", header: "Variety" },
-              { key: "bed", header: "Bed" },
-              { key: "planted", header: "Planted", format: "date" },
-              { key: "expectedHarvest", header: "Expected harvest", format: "date" },
-              { key: "plants", header: "Plants", format: "number" },
-              { key: "expectedYield", header: "Expected yield", format: "kg" },
-              { key: "harvested", header: "Harvested", format: "kg" },
-              { key: "progress", header: "Progress", format: "percent" },
-              { key: "status", header: "Status" },
+              { key: "crop", header: L("Vegetable") },
+              { key: "scientificName", header: L("Scientific name") },
+              { key: "variety", header: L("Variety") },
+              { key: "bed", header: L("Bed") },
+              { key: "planted", header: L("Planted"), format: "date" },
+              { key: "expectedHarvest", header: L("Expected harvest"), format: "date" },
+              { key: "plants", header: L("Plants"), format: "number" },
+              { key: "expectedYield", header: L("Expected yield"), format: "kg" },
+              { key: "harvested", header: L("Harvested"), format: "kg" },
+              { key: "progress", header: L("Progress"), format: "percent" },
+              { key: "status", header: L("Status") },
             ],
             rows,
             totals: {
-              crop: "Total",
+              crop: L("Total"),
               plants: sum(rows, "plants"),
               expectedYield: sum(rows, "expectedYield"),
               harvested: sum(rows, "harvested"),
             },
           },
         ],
-        notes: ["Includes crops planted in the period and all crops still growing or harvesting."],
+        notes: [L("Includes crops planted in the period and all crops still growing or harvesting.")],
       };
     }
 
@@ -806,13 +805,13 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
         const status = getStockStatus(f.currentStock, f.reorderLevel);
         return {
           name: f.name,
-          type: enumLabel(f.type),
+          type: t.common.fertilizerType[f.type],
           purchased: purchases.filter((p) => p.fertilizerId === f.id).reduce((s, p) => s + p.quantity, 0),
           used: f.usages.reduce((s, u) => s + u.quantity, 0),
           stock: f.currentStock,
           reorder: f.reorderLevel,
           unit: f.unit,
-          status: stockBadge[status].label,
+          status: t.common.stockStatus[status],
           _highlight: status === "OUT" ? "danger" : status === "LOW" ? "warning" : null,
         };
       });
@@ -827,41 +826,41 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       return {
         ...base,
         summary: [
-          { label: "Fertilizer types", value: String(fertilizers.length) },
-          { label: "Purchases", value: String(purchases.length) },
-          { label: "Purchase cost", value: formatLkr(sum(purchaseRows, "cost")) },
-          { label: "To reorder", value: String(stockRows.filter((r) => r._highlight).length) },
+          { label: L("Fertilizer types"), value: String(fertilizers.length) },
+          { label: L("Purchases"), value: String(purchases.length) },
+          { label: L("Purchase cost"), value: formatLkr(sum(purchaseRows, "cost")) },
+          { label: L("To reorder"), value: String(stockRows.filter((r) => r._highlight).length) },
         ],
         sections: [
           {
-            title: "Stock position",
+            title: L("Stock position"),
             columns: [
-              { key: "name", header: "Fertilizer" },
-              { key: "type", header: "Type" },
-              { key: "purchased", header: "Purchased", format: "number" },
-              { key: "used", header: "Used", format: "number" },
-              { key: "stock", header: "In stock now", format: "number" },
-              { key: "reorder", header: "Reorder level", format: "number" },
-              { key: "unit", header: "Unit" },
-              { key: "status", header: "Status" },
+              { key: "name", header: L("Fertilizer") },
+              { key: "type", header: L("Type") },
+              { key: "purchased", header: L("Purchased"), format: "number" },
+              { key: "used", header: L("Used"), format: "number" },
+              { key: "stock", header: L("In stock now"), format: "number" },
+              { key: "reorder", header: L("Reorder level"), format: "number" },
+              { key: "unit", header: L("Unit") },
+              { key: "status", header: L("Status") },
             ],
             rows: stockRows,
           },
           {
-            title: "Purchases",
+            title: L("Purchases"),
             columns: [
-              { key: "date", header: "Date", format: "date" },
-              { key: "fertilizer", header: "Fertilizer" },
-              { key: "quantity", header: "Quantity", format: "number" },
-              { key: "unit", header: "Unit" },
-              { key: "unitCost", header: "Unit cost", format: "currency" },
-              { key: "cost", header: "Total cost", format: "currency" },
+              { key: "date", header: L("Date"), format: "date" },
+              { key: "fertilizer", header: L("Fertilizer") },
+              { key: "quantity", header: L("Quantity"), format: "number" },
+              { key: "unit", header: L("Unit") },
+              { key: "unitCost", header: L("Unit cost"), format: "currency" },
+              { key: "cost", header: L("Total cost"), format: "currency" },
             ],
             rows: purchaseRows,
-            totals: { date: "Total", cost: sum(purchaseRows, "cost") },
+            totals: { date: L("Total"), cost: sum(purchaseRows, "cost") },
           },
         ],
-        notes: ["Purchased and used quantities are for the selected period. Highlighted fertilizers need reordering."],
+        notes: [L("Purchased and used quantities are for the selected period. Highlighted fertilizers need reordering.")],
       };
     }
 
@@ -874,8 +873,8 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       const rows: ReportRow[] = movements.map((m) => ({
         date: m.date.toISOString(),
         item: m.item.name,
-        category: enumLabel(m.item.category),
-        movement: m.type === "IN" ? "Stock in" : "Stock out",
+        category: t.common.inventoryCategory[m.item.category],
+        movement: m.type === "IN" ? "Stock in" : L("Stock out"),
         quantity: m.quantity,
         unit: m.item.unit,
         note: m.note,
@@ -890,33 +889,33 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
       return {
         ...base,
         summary: [
-          { label: "Movements", value: String(movements.length) },
-          { label: "Stock in", value: String(movements.filter((m) => m.type === "IN").length) },
-          { label: "Stock out", value: String(movements.filter((m) => m.type === "OUT").length) },
-          { label: "Items affected", value: String(totals.size) },
+          { label: L("Movements"), value: String(movements.length) },
+          { label: L("Stock in"), value: String(movements.filter((m) => m.type === "IN").length) },
+          { label: L("Stock out"), value: String(movements.filter((m) => m.type === "OUT").length) },
+          { label: L("Items affected"), value: String(totals.size) },
         ],
         sections: [
           {
-            title: "Summary by item",
+            title: L("Summary by item"),
             columns: [
-              { key: "item", header: "Item" },
-              { key: "inQty", header: "Stock in", format: "number" },
-              { key: "outQty", header: "Stock out", format: "number" },
-              { key: "stock", header: "In stock now", format: "number" },
-              { key: "unit", header: "Unit" },
+              { key: "item", header: L("Item") },
+              { key: "inQty", header: L("Stock in"), format: "number" },
+              { key: "outQty", header: L("Stock out"), format: "number" },
+              { key: "stock", header: L("In stock now"), format: "number" },
+              { key: "unit", header: L("Unit") },
             ],
             rows: [...totals.values()].map((t) => ({ ...t })),
           },
           {
-            title: "Movement log",
+            title: L("Movement log"),
             columns: [
-              { key: "date", header: "Date", format: "date" },
-              { key: "item", header: "Item" },
-              { key: "category", header: "Category" },
-              { key: "movement", header: "Movement" },
-              { key: "quantity", header: "Quantity", format: "number" },
-              { key: "unit", header: "Unit" },
-              { key: "note", header: "Note" },
+              { key: "date", header: L("Date"), format: "date" },
+              { key: "item", header: L("Item") },
+              { key: "category", header: L("Category") },
+              { key: "movement", header: L("Movement") },
+              { key: "quantity", header: L("Quantity"), format: "number" },
+              { key: "unit", header: L("Unit") },
+              { key: "note", header: L("Note") },
             ],
             rows,
           },
@@ -937,35 +936,35 @@ export async function buildReport(params: ReportParams, printedBy?: string): Pro
           quantity: qty,
           reorder,
           unit,
-          status: stockBadge[status].label,
+          status: t.common.stockStatus[status],
           _highlight: status === "OUT" ? "danger" : status === "LOW" ? "warning" : null,
         };
       };
       const rows = [
-        ...fertilizers.map((f) => toRow(f.name, `Fertilizer (${enumLabel(f.type)})`, f.currentStock, f.reorderLevel, f.unit)),
-        ...items.map((i) => toRow(i.name, enumLabel(i.category), i.quantity, i.reorderLevel, i.unit)),
+        ...fertilizers.map((f) => toRow(f.name, t.reports.fertilizerCategory(t.common.fertilizerType[f.type]), f.currentStock, f.reorderLevel, f.unit)),
+        ...items.map((i) => toRow(i.name, t.common.inventoryCategory[i.category], i.quantity, i.reorderLevel, i.unit)),
       ];
       return {
         ...base,
         summary: [
-          { label: "Items", value: String(rows.length) },
-          { label: "Low stock", value: String(rows.filter((r) => r._highlight === "warning").length) },
-          { label: "Out of stock", value: String(rows.filter((r) => r._highlight === "danger").length) },
+          { label: L("Items"), value: String(rows.length) },
+          { label: L("Low stock"), value: String(rows.filter((r) => r._highlight === "warning").length) },
+          { label: L("Out of stock"), value: String(rows.filter((r) => r._highlight === "danger").length) },
         ],
         sections: [
           {
             columns: [
-              { key: "name", header: "Item" },
-              { key: "category", header: "Category" },
-              { key: "quantity", header: "In stock", format: "number" },
-              { key: "reorder", header: "Reorder level", format: "number" },
-              { key: "unit", header: "Unit" },
-              { key: "status", header: "Status" },
+              { key: "name", header: L("Item") },
+              { key: "category", header: L("Category") },
+              { key: "quantity", header: L("In stock"), format: "number" },
+              { key: "reorder", header: L("Reorder level"), format: "number" },
+              { key: "unit", header: L("Unit") },
+              { key: "status", header: L("Status") },
             ],
             rows,
           },
         ],
-        notes: ["Highlighted items are low or out of stock and should be reordered."],
+        notes: [L("Highlighted items are low or out of stock and should be reordered.")],
       };
     }
   }

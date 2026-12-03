@@ -1,22 +1,24 @@
 import { cn } from "@/lib/utils";
 import { formatCell, isNumericFormat, type Report } from "@/lib/report-format";
+import { dictionaries } from "@/i18n/dictionaries";
 
 /** Print-ready HTML rendering of a report. */
 export function ReportView({ report }: { report: Report }) {
+  const l = dictionaries[report.locale].reports.letterhead;
   return (
     <article className="report rounded-lg border border-gray-200 bg-white p-6 shadow-sm print:border-0 print:p-0 print:shadow-none">
       {/* Company letterhead: logo left, company / report / print details centred, thick rule below. */}
       <header className="mb-4 grid grid-cols-[auto_1fr_auto] items-center gap-4 border-b-[5px] border-green-950 pb-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/athukorala-logo.png" alt="Athukorala Group" className="h-24 w-24 object-contain sm:h-28 sm:w-28" />
+        <img src="/athukorala-logo.png" alt={l.company} className="h-24 w-24 object-contain sm:h-28 sm:w-28" />
         <div className="text-center">
-          <p className="text-2xl font-extrabold tracking-wide text-green-700 sm:text-4xl">ATHUKORALA GROUP (PVT) LTD</p>
+          <p className="text-2xl font-extrabold tracking-wide text-green-700 sm:text-4xl">{l.company}</p>
           <p className="mt-2 text-lg font-bold text-gray-900 sm:text-xl">
             {report.title} · {report.period}
           </p>
           <p className="mt-1.5 text-sm text-gray-600">
-            Printed on: {report.generatedAt}
-            {report.printedBy && <> | Printed by: {report.printedBy}</>}
+            {l.printedOn}: {report.generatedAt}
+            {report.printedBy && <> | {l.printedBy}: {report.printedBy}</>}
           </p>
         </div>
         {/* keeps the text block centred on the page */}
@@ -59,7 +61,7 @@ export function ReportView({ report }: { report: Report }) {
                 {section.rows.length === 0 && (
                   <tr>
                     <td colSpan={section.columns.length} className="border border-gray-300 px-2 py-4 text-center text-gray-500">
-                      No records for this period.
+                      {l.noRecords}
                     </td>
                   </tr>
                 )}
@@ -76,7 +78,7 @@ export function ReportView({ report }: { report: Report }) {
                           isNumericFormat(c.format) ? "text-right tabular-nums" : "text-left",
                         )}
                       >
-                        {formatCell(row[c.key], c.format)}
+                        {formatCell(row[c.key], c.format, report.locale)}
                       </td>
                     ))}
                   </tr>
@@ -95,7 +97,7 @@ export function ReportView({ report }: { report: Report }) {
                             isNumericFormat(c.format) ? "text-right tabular-nums" : "text-left",
                           )}
                         >
-                          {v === undefined ? "" : formatCell(v, typeof v === "number" ? c.format : "text")}
+                          {v === undefined ? "" : formatCell(v, typeof v === "number" ? c.format : "text", report.locale)}
                         </td>
                       );
                     })}
@@ -112,7 +114,7 @@ export function ReportView({ report }: { report: Report }) {
           {n}
         </p>
       ))}
-      <p className="mt-4 text-xs text-gray-400">AgriTrack · Kurunduwatta Villa &amp; Cottages Polytunnel</p>
+      <p className="mt-4 text-xs text-gray-400">{l.footer}</p>
     </article>
   );
 }
