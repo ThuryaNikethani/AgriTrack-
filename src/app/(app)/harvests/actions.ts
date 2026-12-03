@@ -98,25 +98,32 @@ export async function deleteHarvest(formData: FormData) {
  * crop's harvests cannot add up to less than what was sold from the crop.
  */
 async function soldQuantityError(harvestId: string, newKg: number): Promise<ActionState | null> {
+  const saleFields = { id: true, saleDate: true, quantityKg: true, customer: { select: { name: true } } } as const;
   const harvest = await prisma.harvest.findUnique({
     where: { id: harvestId },
-    select: { cropId: true, sales: { select: { quantityKg: true } } },
+    select: { cropId: true, sales: { select: saleFields, orderBy: { saleDate: "desc" } } },
   });
   if (!harvest) return null;
   const t = await getT();
   const m = t.harvests.soldCheck;
   const kg = (n: number) => t.fmt.number(n, 3);
+  // Links to the sales, so a wrongly entered one can be fixed first.
+  const links = (sales: typeof harvest.sales) =>
+    sales.slice(0, 5).map((s) => ({
+      href: `/sales/${s.id}`,
+      label: m.saleLink(t.fmt.date(s.saleDate), s.customer.name, kg(s.quantityKg)),
+    }));
   const soldHere = harvest.sales.reduce((s, x) => s + x.quantityKg, 0);
   if (newKg + 1e-9 < soldHere) {
-    return { ok: false, message: m.harvest(kg(soldHere)), errors: { actualQuantityKg: [m.field] } };
+    return { ok: false, message: m.harvest(kg(soldHere)), errors: { actualQuantityKg: [m.field] }, links: links(harvest.sales) };
   }
-  const [others, sold] = await Promise.all([
+  const [others, cropSales] = await Promise.all([
     prisma.harvest.aggregate({ where: { cropId: harvest.cropId, id: { not: harvestId } }, _sum: { actualQuantityKg: true } }),
-    prisma.sale.aggregate({ where: { cropId: harvest.cropId }, _sum: { quantityKg: true } }),
+    prisma.sale.findMany({ where: { cropId: harvest.cropId }, select: saleFields, orderBy: { saleDate: "desc" } }),
   ]);
-  const cropSold = sold._sum.quantityKg ?? 0;
+  const cropSold = cropSales.reduce((s, x) => s + x.quantityKg, 0);
   if ((others._sum.actualQuantityKg ?? 0) + newKg + 1e-9 < cropSold) {
-    return { ok: false, message: m.crop(kg(cropSold)), errors: { actualQuantityKg: [m.field] } };
+    return { ok: false, message: m.crop(kg(cropSold)), errors: { actualQuantityKg: [m.field] }, links: links(cropSales) };
   }
   return null;
 }

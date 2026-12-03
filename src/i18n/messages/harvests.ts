@@ -54,9 +54,11 @@ export const harvests = messages({
   },
   soldCheck: {
     harvest: (kg: string) =>
-      `${kg} kg of this harvest is already sold, so the harvested quantity cannot be less than that.`,
-    crop: (kg: string) => `${kg} kg of this crop is already sold, so its harvests cannot add up to less than that.`,
+      `${kg} kg of this harvest is already sold, so the harvested quantity cannot be less than that. If a sale was entered wrongly, fix the sale first (open it below and lower its kg in "Edit sale"), then change the harvest.`,
+    crop: (kg: string) =>
+      `${kg} kg of this crop is already sold, so its harvests cannot add up to less than that. If a sale was entered wrongly, fix the sale first (open it below and lower its kg in "Edit sale"), then change the harvest.`,
     field: "Less than what is already sold",
+    saleLink: (date: string, customer: string, kg: string) => `Open sale: ${date} · ${customer} · ${kg} kg`,
   },
   photos: {
     title: "Harvest photos",
@@ -127,9 +129,12 @@ export const harvests = messages({
     record: "අස්වැන්න සටහන් කරන්න",
   },
   soldCheck: {
-    harvest: (kg: string) => `මෙම අස්වැන්නෙන් kg ${kg}ක් දැනටමත් විකුණා ඇති බැවින්, නෙළූ ප්‍රමාණය ඊට වඩා අඩු විය නොහැක.`,
-    crop: (kg: string) => `මෙම බෝගයෙන් kg ${kg}ක් දැනටමත් විකුණා ඇති බැවින්, එහි අස්වනු එකතුව ඊට වඩා අඩු විය නොහැක.`,
+    harvest: (kg: string) =>
+      `මෙම අස්වැන්නෙන් kg ${kg}ක් දැනටමත් විකුණා ඇති බැවින්, නෙළූ ප්‍රමාණය ඊට වඩා අඩු විය නොහැක. විකුණුමක් වැරදියට ඇතුළත් කර ඇත්නම්, මුලින්ම එම විකුණුම හදන්න (පහතින් එය විවෘත කර "විකුණුම සංස්කරණය කරන්න" කොටසේ kg අඩු කරන්න), ඉන්පසු අස්වැන්න වෙනස් කරන්න.`,
+    crop: (kg: string) =>
+      `මෙම බෝගයෙන් kg ${kg}ක් දැනටමත් විකුණා ඇති බැවින්, එහි අස්වනු එකතුව ඊට වඩා අඩු විය නොහැක. විකුණුමක් වැරදියට ඇතුළත් කර ඇත්නම්, මුලින්ම එම විකුණුම හදන්න (පහතින් එය විවෘත කර "විකුණුම සංස්කරණය කරන්න" කොටසේ kg අඩු කරන්න), ඉන්පසු අස්වැන්න වෙනස් කරන්න.`,
     field: "විකුණූ ප්‍රමාණයට වඩා අඩුයි",
+    saleLink: (date: string, customer: string, kg: string) => `විකුණුම විවෘත කරන්න: ${date} · ${customer} · kg ${kg}`,
   },
   photos: {
     title: "අස්වනු ඡායාරූප",
