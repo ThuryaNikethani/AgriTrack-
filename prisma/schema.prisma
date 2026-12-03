@@ -29,7 +29,12 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  // Wrong reset codes: after too many, code resets are blocked for a while.
+  resetFailedAttempts Int       @default(0)
+  resetLockedUntil    DateTime?
+
   resetTokens       PasswordResetToken[]
+  resetCodes        ResetCode[]
   pushSubscriptions PushSubscription[]
 }
 
@@ -49,6 +54,27 @@ model PushSubscription {
 }
 
 /// One-time password reset link. Only a SHA-256 hash of the token is stored.
+enum ResetCodeKind {
+  PHONE // 6-digit code sent to the user's phone as a push notification
+  ADMIN // 6-digit code an admin created and gave to the user
+  RECOVERY // one of the user's printed recovery codes
+}
+
+/// One-time codes for resetting a password without email (only the hash is stored).
+model ResetCode {
+  id        String        @id @default(cuid())
+  userId    String
+  kind      ResetCodeKind
+  codeHash  String
+  expiresAt DateTime? // recovery codes do not expire
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 model PasswordResetToken {
   id        String    @id @default(cuid())
   userId    String

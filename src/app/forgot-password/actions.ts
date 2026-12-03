@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { parseForm } from "@/lib/forms";
 import { isEmailConfigured, sendMail } from "@/lib/email";
 import { createResetToken, findValidToken } from "@/lib/password-reset";
+import { PHONE_CODE_MINUTES, resetPasswordWithCode, sendPhoneCode } from "@/lib/reset-codes";
 import type { ActionState } from "@/components/form-helpers";
 
 async function baseUrl() {
@@ -51,6 +52,46 @@ export async function requestPasswordReset(_prev: ActionState, formData: FormDat
     }
   }
   return { ok: true, message: SENT_MESSAGE };
+}
+
+const emailSchema = z.object({ email: z.string({ required_error: "Enter your email" }).email("Enter a valid email") });
+
+/** Sends a 6-digit code to the phone(s) where this user turned on AgriTrack notifications. */
+export async function requestPhoneCode(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = parseForm(emailSchema, formData);
+  if (!parsed.success) return parsed.state;
+
+  const user = await prisma.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
+  if (user?.active) await sendPhoneCode(user.id);
+
+  // Same answer either way, so accounts cannot be discovered.
+  return {
+    ok: true,
+    message: `If this account has a phone with AgriTrack notifications turned on, a 6-digit code has been sent to it. The code is valid for ${PHONE_CODE_MINUTES} minutes.`,
+  };
+}
+
+const codeResetSchema = z
+  .object({
+    email: z.string({ required_error: "Enter your email" }).email("Enter a valid email"),
+    code: z.string({ required_error: "Enter the code" }).min(6, "Enter the full code").max(20),
+    newPassword: z.string({ required_error: "Enter a new password" }).min(8, "At least 8 characters"),
+    confirmPassword: z.string({ required_error: "Confirm the new password" }),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, { message: "Passwords do not match", path: ["confirmPassword"] });
+
+/** Resets the password with a phone code, a code from the admin, or a recovery code. */
+export async function resetPasswordWithCodeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = parseForm(codeResetSchema, formData);
+  if (!parsed.success) return parsed.state;
+
+  const result = await resetPasswordWithCode(parsed.data.email, parsed.data.code, parsed.data.newPassword);
+  if (!result.ok) {
+    return result.reason === "locked"
+      ? { ok: false, message: `Too many wrong codes. Please try again in ${result.minutes} minute(s).` }
+      : { ok: false, message: "The email or code is wrong, or the code has expired.", errors: { code: ["Check the code"] } };
+  }
+  redirect("/login?reset=1");
 }
 
 const resetSchema = z
