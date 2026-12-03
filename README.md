@@ -26,7 +26,7 @@ AgriTrack keeps crops, batches, harvests, fertilizer, inventory, sales, expenses
 - **Reports** – 14 reports, including a Batch Summary, with quick periods (Today … Last year) and filters by batch and crop. Print them on the company letterhead or download as **PDF** or **Excel**
 - **Notifications** – In-app alerts, **phone push notifications** (also on a locked phone) and optional email
 - **Installable App** – Can be added to the home screen on Android and iPhone
-- **Secure Access** – Admin and staff roles, change password and reset password
+- **Secure Access** – Admin and staff roles, change password, and password reset without email: a code sent to the phone, a one-time code from the admin, or printed recovery codes
 - **Modern Green & Gold Design** – Fully responsive on desktop, tablet and mobile
 
 ## 🛠️ Technologies Used

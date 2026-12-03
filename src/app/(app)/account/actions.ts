@@ -1,11 +1,13 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { parseForm } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
+import { createRecoveryCodes } from "@/lib/reset-codes";
 
 const changeSchema = z
   .object({
@@ -40,4 +42,19 @@ export async function changePassword(_prev: ActionState, formData: FormData): Pr
     data: { passwordHash: await bcrypt.hash(parsed.data.newPassword, 10) },
   });
   return { ok: true, message: "Your password has been changed." };
+}
+
+export type RecoveryCodesState = { codes?: string[]; error?: string };
+
+/** Creates a new set of recovery codes (after checking the password). Earlier codes stop working. */
+export async function generateRecoveryCodes(_prev: RecoveryCodesState, formData: FormData): Promise<RecoveryCodesState> {
+  const sessionUser = await requireUser();
+  const password = String(formData.get("password") ?? "");
+  const user = await prisma.user.findUnique({ where: { id: sessionUser.id } });
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    return { error: "Your password is not correct." };
+  }
+  const codes = await createRecoveryCodes(user.id);
+  revalidatePath("/account");
+  return { codes };
 }

@@ -1,4 +1,4 @@
-import { KeyRound, ShieldCheck, UserRound } from "lucide-react";
+import { KeyRound, LifeBuoy, ShieldCheck, UserRound } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/page-header";
@@ -7,21 +7,26 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { enumLabel, formatDate } from "@/lib/utils";
 import { ChangePasswordForm } from "./change-password-form";
+import { RecoveryCodes } from "./recovery-codes";
+import { RECOVERY_CODE_COUNT, countRecoveryCodes } from "@/lib/reset-codes";
 
 export const metadata = { title: "My account" };
 
 export default async function AccountPage() {
   const sessionUser = await requireUser();
-  const user = await prisma.user.findUnique({
-    where: { id: sessionUser.id },
-    select: { name: true, email: true, role: true, createdAt: true, updatedAt: true },
-  });
+  const [user, recoveryLeft] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: sessionUser.id },
+      select: { name: true, email: true, role: true, createdAt: true, updatedAt: true },
+    }),
+    countRecoveryCodes(sessionUser.id),
+  ]);
 
   return (
     <>
       <PageHeader
         title="My account"
-        description="Your profile, password and phone notifications."
+        description="Your profile, password, recovery codes and phone notifications."
       />
 
       <div className="mb-6">
@@ -67,6 +72,20 @@ export default async function AccountPage() {
           </CardHeader>
           <CardContent>
             <ChangePasswordForm />
+          </CardContent>
+        </Card>
+
+        <Card id="recovery" className="scroll-mt-24 lg:col-start-2">
+          <CardHeader>
+            <CardTitle icon={LifeBuoy}>Recovery codes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <RecoveryCodes
+              remaining={recoveryLeft}
+              total={RECOVERY_CODE_COUNT}
+              isAdmin={user?.role === "ADMIN"}
+              email={user?.email ?? ""}
+            />
           </CardContent>
         </Card>
       </div>
