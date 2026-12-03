@@ -27,6 +27,7 @@ model User {
   role         Role     @default(STAFF)
   active       Boolean  @default(true)
   locale       String   @default("en") // "en" or "si" - language for phone alerts
+  guideSeenAt  DateTime? // null = the welcome guide opens by itself at the next sign-in
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

@@ -1,6 +1,7 @@
 import {
   Bell,
   Contact,
+  BookOpen,
   Boxes,
   FileBarChart,
   FlaskConical,
@@ -18,6 +19,7 @@ import {
 export type NavHref =
   | "/dashboard"
   | "/notifications"
+  | "/guide"
   | "/batches"
   | "/crops"
   | "/harvests"
@@ -46,6 +48,7 @@ export const navGroups: NavGroup[] = ["Overview", "Cultivation", "Business", "Ad
 export const navItems: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, group: "Overview" },
   { href: "/notifications", label: "Notifications", icon: Bell, group: "Overview" },
+  { href: "/guide", label: "Guide", icon: BookOpen, group: "Overview" },
   { href: "/batches", label: "Batches", icon: Layers, group: "Cultivation" },
   { href: "/crops", label: "Crops", icon: Sprout, group: "Cultivation" },
   { href: "/harvests", label: "Harvests", icon: ShoppingBasket, group: "Cultivation" },

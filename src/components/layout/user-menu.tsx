@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronDown, KeyRound, LogOut, UserRound } from "lucide-react";
+import { BookOpen, ChevronDown, KeyRound, LogOut, UserRound } from "lucide-react";
 import { logoutAction } from "@/app/login/actions";
 import { getT } from "@/i18n/server";
 
@@ -39,6 +39,9 @@ export async function UserMenu({ name, email, role }: { name: string; email?: st
           </Link>
           <Link href="/account#password" className="flex items-center gap-3 rounded-lg px-3 py-2 text-gray-700 hover:bg-green-50 hover:text-green-800">
             <KeyRound className="h-4 w-4" /> {t.nav.userMenu.changePassword}
+          </Link>
+          <Link href="/guide" className="flex items-center gap-3 rounded-lg px-3 py-2 text-gray-700 hover:bg-green-50 hover:text-green-800">
+            <BookOpen className="h-4 w-4" /> {t.nav.userMenu.guide}
           </Link>
           <form action={logoutAction}>
             <button

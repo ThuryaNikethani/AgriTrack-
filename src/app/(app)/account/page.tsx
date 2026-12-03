@@ -1,4 +1,5 @@
-import { KeyRound, LifeBuoy, ShieldCheck, UserRound } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, KeyRound, LifeBuoy, ShieldCheck, UserRound } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/page-header";
@@ -8,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
 import { ChangePasswordForm } from "./change-password-form";
 import { RecoveryCodes } from "./recovery-codes";
+import { StartTourButton } from "@/components/guide/guide-tour";
+import { buttonVariants } from "@/components/ui/button";
 import { RECOVERY_CODE_COUNT, countRecoveryCodes } from "@/lib/reset-codes";
 
 export async function generateMetadata() {
@@ -79,7 +82,22 @@ export default async function AccountPage() {
           </CardContent>
         </Card>
 
-        <Card id="recovery" className="scroll-mt-24 lg:col-start-2">
+        <Card id="guide" className="h-fit scroll-mt-24 lg:col-start-1 lg:row-start-2">
+          <CardHeader>
+            <CardTitle icon={BookOpen}>{t.guide.accountTitle}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="mb-4 text-sm text-gray-600">{t.guide.accountText}</p>
+            <div className="flex flex-wrap gap-2">
+              <StartTourButton variant="gold" />
+              <Link href="/guide" className={buttonVariants({ variant: "outline" })}>
+                <BookOpen /> {t.nav.items["/guide"]}
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card id="recovery" className="scroll-mt-24 lg:col-start-2 lg:row-start-2">
           <CardHeader>
             <CardTitle icon={LifeBuoy}>{a.recovery.title}</CardTitle>
           </CardHeader>

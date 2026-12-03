@@ -12,6 +12,7 @@ export const nav = messages({
   items: {
     "/dashboard": "Dashboard",
     "/notifications": "Notifications",
+    "/guide": "Guide",
     "/batches": "Batches",
     "/crops": "Crops",
     "/harvests": "Harvests",
@@ -35,6 +36,7 @@ export const nav = messages({
   userMenu: {
     myAccount: "My account",
     changePassword: "Change password",
+    guide: "User guide",
     signOut: "Sign out",
   },
   notificationsBell: (n: number) => (n > 0 ? `Notifications (${n} unread)` : "Notifications"),
@@ -49,6 +51,7 @@ export const nav = messages({
   items: {
     "/dashboard": "මුල් පිටුව",
     "/notifications": "දැනුම්දීම්",
+    "/guide": "මාර්ගෝපදේශය",
     "/batches": "වගා කාණ්ඩ",
     "/crops": "බෝග",
     "/harvests": "අස්වනු",
@@ -72,6 +75,7 @@ export const nav = messages({
   userMenu: {
     myAccount: "මගේ ගිණුම",
     changePassword: "මුරපදය වෙනස් කරන්න",
+    guide: "පරිශීලක මාර්ගෝපදේශය",
     signOut: "ඉවත් වන්න",
   },
   notificationsBell: (n: number) => (n > 0 ? `දැනුම්දීම් (නොකියවූ ${n})` : "දැනුම්දීම්"),
