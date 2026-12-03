@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 import { parseForm } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
+import { createAdminCode } from "@/lib/reset-codes";
 
 const userSchema = z.object({
   name: z.string({ required_error: "Name is required" }).min(1).max(100),
@@ -79,4 +80,21 @@ export async function deleteUser(formData: FormData) {
   if (id === admin.id) return;
   await prisma.user.delete({ where: { id } });
   revalidatePath("/users");
+}
+
+export type ResetCodeState = { code?: string; error?: string };
+
+/**
+ * Creates a one-time code the admin gives to the user (by phone, WhatsApp, ...).
+ * The user enters it on the Forgot password page and chooses their own password.
+ */
+export async function generateResetCode(_prev: ResetCodeState, formData: FormData): Promise<ResetCodeState> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, active: true } });
+  if (!user) return { error: "User not found." };
+  if (!user.active) return { error: "Enable this account first." };
+  // A fresh code also lifts a lock from earlier wrong codes.
+  await prisma.user.update({ where: { id }, data: { resetFailedAttempts: 0, resetLockedUntil: null } });
+  return { code: await createAdminCode(id) };
 }

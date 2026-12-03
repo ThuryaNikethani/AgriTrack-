@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { enumLabel, formatDate } from "@/lib/utils";
 import { changeRole, deleteUser, toggleActive } from "./actions";
-import { CreateUserForm, ResetPasswordForm } from "./user-forms";
+import { CreateUserForm, ResetCodeButton, ResetPasswordForm } from "./user-forms";
 
 export const metadata = { title: "Users" };
 
@@ -57,7 +57,8 @@ export default async function UsersPage() {
                     </TD>
                     <TD>{formatDate(u.createdAt)}</TD>
                     <TD>
-                      <div className="flex flex-wrap items-center justify-end gap-1">
+                      <div className="flex flex-wrap items-start justify-end gap-1">
+                        {!self && <ResetCodeButton userId={u.id} name={u.name} />}
                         <ResetPasswordForm userId={u.id} />
                         {!self && (
                           <>
