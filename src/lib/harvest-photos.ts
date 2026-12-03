@@ -42,6 +42,24 @@ async function prepare(file: File): Promise<Prepared | null> {
 }
 
 /**
+ * Photos are kept in the database until it reaches this size, then new photos go
+ * to Cloudinary. The rest of the Neon free plan's 1 GB stays free for the other
+ * records (crops, harvests, sales...), so the app never stops saving them.
+ * Change with PHOTO_DB_LIMIT_MB.
+ */
+export const PHOTO_DB_LIMIT_MB = Number(process.env.PHOTO_DB_LIMIT_MB) || 700;
+
+/** True if the database stays under the photo limit after adding `bytes`. */
+async function databaseHasRoom(bytes: number): Promise<boolean> {
+  try {
+    const [row] = await prisma.$queryRaw<{ size: bigint }[]>`SELECT pg_database_size(current_database()) AS size`;
+    return Number(row.size) + bytes < PHOTO_DB_LIMIT_MB * 1024 * 1024;
+  } catch {
+    return false; // size unknown: play safe and use Cloudinary
+  }
+}
+
+/**
  * Checks and saves photos for a harvest. Nothing is saved if any file is not
  * allowed; the error code says why.
  */
@@ -59,8 +77,9 @@ export async function addHarvestPhotos(harvestId: string, files: File[]): Promis
     prepared.push(p);
   }
 
-  // Cloudinary when it is set up, otherwise the database.
-  if (isCloudinaryConfigured()) {
+  // The database first; Cloudinary once the database is getting full.
+  const incoming = prepared.reduce((s, p) => s + p.data.length + p.thumb.length, 0);
+  if (isCloudinaryConfigured() && !(await databaseHasRoom(incoming))) {
     for (const p of prepared) {
       const up = await uploadPhoto(p.data);
       await prisma.harvestPhoto.create({
