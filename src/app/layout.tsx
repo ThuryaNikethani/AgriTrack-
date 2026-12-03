@@ -27,7 +27,10 @@ export const metadata: Metadata = {
     "Smart Polytunnel & Agricultural Management System for Kurunduwatta Villa & Cottages",
   applicationName: "AgriTrack",
   icons: {
-    icon: "/icons/icon-192.png",
+    icon: [
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
     apple: "/icons/apple-touch-icon.png",
   },
   appleWebApp: {
