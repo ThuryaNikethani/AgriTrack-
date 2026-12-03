@@ -8,11 +8,18 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
-import { formatCurrency, formatDate, formatKg } from "@/lib/utils";
+import { cropName } from "@/lib/vegetables";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "Batches" };
+export async function generateMetadata() {
+  return { title: (await getT()).batches.title };
+}
 
 export default async function BatchesPage() {
+  const t = await getT();
+  const c = t.batches;
+  const { currency: formatCurrency, date: formatDate, kg: formatKg } = t.fmt;
+  const period = (from: Date, to: Date | null) => c.period(formatDate(from), to ? formatDate(to) : null);
   const [batches, unassigned] = await Promise.all([
     getBatchSummaries(),
     prisma.crop.count({ where: { batchId: null } }),
@@ -21,11 +28,11 @@ export default async function BatchesPage() {
   return (
     <>
       <PageHeader
-        title="Batches"
-        description="Each batch is one round of planting. See what each batch grew, harvested and earned."
+        title={c.title}
+        description={c.description}
         actions={
           <Link href="/batches/new" className={buttonVariants({ variant: "gold" })}>
-            <Plus /> New batch
+            <Plus /> {c.newBatch}
           </Link>
         }
       />
@@ -33,16 +40,16 @@ export default async function BatchesPage() {
       {batches.length === 0 && (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-gray-300 bg-white/70 p-12 text-center text-gray-500">
           <Layers className="h-8 w-8 text-green-500" />
-          <p>No batches yet.</p>
+          <p>{c.empty}</p>
           <Link href="/batches/new" className={buttonVariants()}>
-            <Plus /> Create the first batch
+            <Plus /> {c.createFirst}
           </Link>
         </div>
       )}
 
       {unassigned > 0 && (
         <p className="mb-5 rounded-xl border border-gold-300 bg-gold-50 px-4 py-3 text-sm text-gray-700">
-          {unassigned} crop{unassigned === 1 ? " is" : "s are"} not in a batch. Edit the crop and choose its batch.
+          {c.unassigned(unassigned)}
         </p>
       )}
 
@@ -59,17 +66,16 @@ export default async function BatchesPage() {
                 <div className="min-w-0">
                   <p className="truncate text-lg font-bold text-gray-900 group-hover:text-green-700">{b.name}</p>
                   <p className="text-sm text-gray-500">
-                    {formatDate(b.startDate)} – {b.endDate ? formatDate(b.endDate) : "ongoing"} · {b.totals.crops} crops ·{" "}
-                    {b.totals.plants} plants
+                    {period(b.startDate, b.endDate)} · {c.cropsPlants(b.totals.crops, b.totals.plants)}
                   </p>
                 </div>
-                <Badge variant={b.active ? "success" : "default"}>{b.active ? "Active" : "Finished"}</Badge>
+                <Badge variant={b.active ? "success" : "default"}>{b.active ? c.active : c.finished}</Badge>
               </div>
 
               <div className="mt-4 space-y-2">
                 {[
-                  { title: "Repeated harvests", crops: b.repeated, icon: true },
-                  { title: "Single harvest", crops: b.single, icon: false },
+                  { title: c.repeatedHarvests, crops: b.repeated, icon: true },
+                  { title: c.singleHarvest, crops: b.single, icon: false },
                 ]
                   .filter((g) => g.crops.length > 0)
                   .map((g) => (
@@ -78,16 +84,16 @@ export default async function BatchesPage() {
                         {g.icon && <Repeat className="h-3.5 w-3.5" />} {g.title}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
-                        {g.crops.map((c) => (
+                        {g.crops.map((crop) => (
                           <span
-                            key={c.id}
+                            key={crop.id}
                             className="inline-flex items-center gap-1.5 rounded-full bg-green-50 py-0.5 pl-0.5 pr-2.5 text-sm text-green-900 ring-1 ring-green-100"
                           >
-                            <CropAvatar name={c.name} size="sm" />
-                            {c.name}
-                            {c.harvestIntervalDays != null && (
+                            <CropAvatar name={crop.name} size="sm" />
+                            {cropName(crop.name, t.locale)}
+                            {crop.harvestIntervalDays != null && (
                               <span className="text-xs text-green-700">
-                                {c.harvestsDone}/{c.harvestsPlanned}
+                                {crop.harvestsDone}/{crop.harvestsPlanned}
                               </span>
                             )}
                           </span>
@@ -99,7 +105,7 @@ export default async function BatchesPage() {
 
               <div className="mt-4">
                 <div className="mb-1 flex justify-between text-sm">
-                  <span className="font-semibold text-gray-700">Harvested</span>
+                  <span className="font-semibold text-gray-700">{c.harvested}</span>
                   <span className="text-gray-500">
                     <strong className="text-gray-900">{formatKg(b.totals.harvestedKg)}</strong> / {formatKg(b.totals.expectedKg)}
                   </span>
@@ -109,15 +115,15 @@ export default async function BatchesPage() {
 
               <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-gray-100 pt-4 text-center">
                 <div>
-                  <dt className="text-xs text-gray-500">Revenue</dt>
+                  <dt className="text-xs text-gray-500">{c.revenue}</dt>
                   <dd className="text-sm font-semibold text-gray-800">{formatCurrency(b.totals.revenue)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-gray-500">Costs</dt>
+                  <dt className="text-xs text-gray-500">{c.costs}</dt>
                   <dd className="text-sm font-semibold text-gray-800">{formatCurrency(b.totals.totalCost)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-gray-500">{b.totals.profit >= 0 ? "Profit" : "Loss"}</dt>
+                  <dt className="text-xs text-gray-500">{b.totals.profit >= 0 ? c.profit : c.loss}</dt>
                   <dd className={`text-sm font-semibold ${b.totals.profit < 0 ? "text-red-600" : "text-green-700"}`}>
                     {formatCurrency(b.totals.profit)}
                   </dd>
@@ -131,18 +137,18 @@ export default async function BatchesPage() {
       {batches.length > 1 && (
         <Card>
           <CardHeader>
-            <CardTitle>Compare batches</CardTitle>
+            <CardTitle>{c.compare}</CardTitle>
           </CardHeader>
           <Table>
             <THead>
               <tr>
-                <TH>Batch</TH>
-                <TH>Period</TH>
-                <TH className="text-right">Crops</TH>
-                <TH className="text-right">Harvested</TH>
-                <TH className="text-right">Revenue</TH>
-                <TH className="text-right">Costs</TH>
-                <TH className="text-right">Profit</TH>
+                <TH>{c.cols.batch}</TH>
+                <TH>{c.cols.period}</TH>
+                <TH className="text-right">{c.cols.crops}</TH>
+                <TH className="text-right">{c.cols.harvested}</TH>
+                <TH className="text-right">{c.cols.revenue}</TH>
+                <TH className="text-right">{c.cols.costs}</TH>
+                <TH className="text-right">{c.cols.profit}</TH>
               </tr>
             </THead>
             <TBody>
@@ -154,7 +160,7 @@ export default async function BatchesPage() {
                     </Link>
                   </TD>
                   <TD>
-                    {formatDate(b.startDate)} – {b.endDate ? formatDate(b.endDate) : "ongoing"}
+                    {period(b.startDate, b.endDate)}
                   </TD>
                   <TD className="text-right">{b.totals.crops}</TD>
                   <TD className="text-right">{formatKg(b.totals.harvestedKg)}</TD>

@@ -1,9 +1,11 @@
 import { format, startOfDay, startOfMonth, startOfYear, addDays, addMonths, addYears } from "date-fns";
 import type { CustomerType, ExpenseCategory } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { Locale } from "@/i18n/config";
+import { formatters } from "@/i18n/format";
+import { dictionaries } from "@/i18n/dictionaries";
 import { toNumber } from "@/lib/utils";
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
-import { customerTypeLabel } from "@/lib/sales";
 
 export type Granularity = "day" | "month" | "year";
 
@@ -53,14 +55,17 @@ function periodKey(date: Date, g: Granularity) {
   return format(date, "yyyy");
 }
 
-function periodLabel(date: Date, g: Granularity) {
-  if (g === "day") return format(date, "dd MMM");
-  if (g === "month") return format(date, "MMM yyyy");
+function periodLabel(date: Date, g: Granularity, locale: Locale) {
+  const fmt = formatters(locale);
+  const m = date.getMonth();
+  const dd = String(date.getDate()).padStart(2, "0");
+  if (g === "day") return locale === "si" ? `${fmt.monthShort(m)} ${dd}` : `${dd} ${fmt.monthShort(m)}`;
+  if (g === "month") return locale === "si" ? `${date.getFullYear()} ${fmt.monthShort(m)}` : `${fmt.monthShort(m)} ${date.getFullYear()}`;
   return format(date, "yyyy");
 }
 
 /** Revenue, expenses and profit grouped by day, month or year. */
-export async function getPeriodSeries(from: Date, to: Date, g: Granularity): Promise<PeriodRow[]> {
+export async function getPeriodSeries(from: Date, to: Date, g: Granularity, locale: Locale = "en"): Promise<PeriodRow[]> {
   const [sales, expenses] = await Promise.all([
     prisma.sale.findMany({ where: { saleDate: { gte: from, lte: to } }, select: { saleDate: true, totalAmount: true } }),
     prisma.expense.findMany({ where: { date: { gte: from, lte: to } }, select: { date: true, amount: true } }),
@@ -69,7 +74,7 @@ export async function getPeriodSeries(from: Date, to: Date, g: Granularity): Pro
   const rows = new Map<string, PeriodRow>();
   for (let d = periodStart(from, g); d <= to; d = nextPeriod(d, g)) {
     const key = periodKey(d, g);
-    rows.set(key, { key, label: periodLabel(d, g), revenue: 0, expenses: 0, profit: 0 });
+    rows.set(key, { key, label: periodLabel(d, g, locale), revenue: 0, expenses: 0, profit: 0 });
   }
 
   for (const s of sales) {
@@ -90,7 +95,8 @@ export async function getPeriodSeries(from: Date, to: Date, g: Granularity): Pro
 }
 
 /** Totals for a date range: revenue, expenses, net profit and their breakdowns. */
-export async function getFinancialSummary(from: Date, to: Date) {
+export async function getFinancialSummary(from: Date, to: Date, locale: Locale = "en") {
+  const t = dictionaries[locale];
   const [salesByCustomer, expensesByCategory] = await Promise.all([
     prisma.sale.groupBy({
       by: ["customerType"],
@@ -108,7 +114,7 @@ export async function getFinancialSummary(from: Date, to: Date) {
     const row = salesByCustomer.find((s) => s.customerType === type);
     return {
       type,
-      label: customerTypeLabel[type],
+      label: t.common.customerType[type],
       revenue: round(toNumber(row?._sum.totalAmount)),
       quantityKg: row?._sum.quantityKg ?? 0,
     };
@@ -116,7 +122,11 @@ export async function getFinancialSummary(from: Date, to: Date) {
 
   const expenseByCategory = EXPENSE_CATEGORIES.map((c) => {
     const row = expensesByCategory.find((e) => e.category === c.value);
-    return { category: c.value as ExpenseCategory, label: c.label, amount: round(toNumber(row?._sum.amount)) };
+    return {
+      category: c.value as ExpenseCategory,
+      label: t.common.expenseCategory[c.value].label,
+      amount: round(toNumber(row?._sum.amount)),
+    };
   });
 
   const totalRevenue = round(revenueByCustomer.reduce((s, r) => s + r.revenue, 0));

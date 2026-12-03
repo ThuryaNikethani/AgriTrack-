@@ -30,7 +30,7 @@ export function StatCard({
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{label}</p>
-          <p className="mt-2 truncate text-[26px] font-extrabold leading-none tracking-tight text-gray-900">{value}</p>
+          <p className="mt-2 break-words text-[24px] font-extrabold leading-tight tracking-tight text-gray-900">{value}</p>
           {hint && <p className="mt-2 text-xs text-gray-500">{hint}</p>}
         </div>
         {Icon && (

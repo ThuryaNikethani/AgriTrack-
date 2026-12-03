@@ -4,7 +4,7 @@ import { HandCoins, Pencil, Plus, RotateCcw, TrendingUp, Wallet } from "lucide-r
 import { CropAvatar, ProgressBar } from "@/components/crop-avatar";
 import { StatCard } from "@/components/stat-card";
 import { HarvestQuantityBadge, HarvestTimingBadge } from "@/components/harvest-badges";
-import { describeHarvestPlan, harvestRowClass, isCompleted, plannedHarvestCount } from "@/lib/harvest";
+import { harvestRowClass, isCompleted, plannedHarvestCount } from "@/lib/harvest";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,12 +13,22 @@ import { buttonVariants } from "@/components/ui/button";
 import { DeleteButton } from "@/components/form-helpers";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { cropStatusVariant } from "@/lib/crops";
-import { enumLabel, formatCurrency, formatDate, formatKg, formatNumber } from "@/lib/utils";
+import { cropName } from "@/lib/vegetables";
+import { getT } from "@/i18n/server";
 import { getCropProfitability } from "@/lib/finance";
 import { deleteCrop } from "../actions";
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
+  const crop = await prisma.crop.findUnique({ where: { id: (await params).id }, select: { name: true } });
+  return { title: crop ? cropName(crop.name, t.locale) : t.crops.shortTitle };
+}
+
 export default async function CropDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const t = await getT();
+  const c = t.crops.detail;
+  const { currency: formatCurrency, date: formatDate, kg: formatKg, number: formatNumber } = t.fmt;
   const crop = await prisma.crop.findUnique({
     where: { id },
     include: {
@@ -35,7 +45,7 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
 
   const details: [string, React.ReactNode][] = [
     [
-      "Batch",
+      c.batch,
       crop.batch ? (
         <Link href={`/batches/${crop.batch.id}`} className="text-green-700 hover:underline">
           {crop.batch.name}
@@ -44,55 +54,55 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
         "-"
       ),
     ],
-    ["Scientific name", crop.scientificName ? <em>{crop.scientificName}</em> : "-"],
-    ["Variety", crop.variety ?? "-"],
-    ["Bed / section", crop.bedLocation ?? "-"],
-    ["Planted", formatDate(crop.plantedDate)],
-    ["Expected harvest", formatDate(crop.expectedHarvestDate)],
-    ["Plants", crop.plantedQuantity],
-    ["Harvesting", describeHarvestPlan(crop)],
+    [c.scientificName, crop.scientificName ? <em>{crop.scientificName}</em> : "-"],
+    [c.variety, crop.variety ?? "-"],
+    [c.bed, crop.bedLocation ?? "-"],
+    [c.planted, formatDate(crop.plantedDate)],
+    [c.expectedHarvest, formatDate(crop.expectedHarvestDate)],
+    [c.plants, crop.plantedQuantity],
+    [c.harvesting, crop.harvestIntervalDays ? t.crops.plan.repeated(crop.harvestIntervalDays) : t.crops.plan.single],
     ...(crop.seasonEndDate
       ? ([
-          ["Season ends", formatDate(crop.seasonEndDate)],
-          ["Harvests", `${harvestsDone} done of about ${plannedHarvestCount(crop)}`],
+          [c.seasonEnds, formatDate(crop.seasonEndDate)],
+          [c.harvests, c.harvestsDone(harvestsDone, plannedHarvestCount(crop))],
         ] as [string, React.ReactNode][])
       : []),
-    ["Expected yield", formatKg(crop.expectedYieldKg)],
-    ["Harvested so far", formatKg(harvested)],
-    ["Sold", formatKg(profit?.soldKg ?? 0)],
+    [c.expectedYield, formatKg(crop.expectedYieldKg)],
+    [c.harvestedSoFar, formatKg(harvested)],
+    [c.sold, formatKg(profit?.soldKg ?? 0)],
   ];
 
   const financials: [string, number][] = profit
     ? [
-        ["Revenue - Villa", profit.villaRevenue],
-        ["Revenue - Tea Factory / external", profit.externalRevenue],
-        ["Direct expenses", -profit.directExpenses],
-        ["Fertilizer cost (estimated)", -profit.fertilizerCost],
+        [c.revenueVilla, profit.villaRevenue],
+        [c.revenueOther, profit.externalRevenue],
+        [c.directExpenses, -profit.directExpenses],
+        [c.fertilizerCost, -profit.fertilizerCost],
       ]
     : [];
 
   return (
     <>
       <PageHeader
-        title={crop.name}
-        eyebrow={[crop.scientificName, crop.variety, crop.bedLocation].filter(Boolean).join(" · ") || "Crop cycle"}
-        description={crop.notes ?? `Planted ${formatDate(crop.plantedDate)} · ${crop.plantedQuantity} plants`}
+        title={cropName(crop.name, t.locale)}
+        eyebrow={[crop.scientificName, crop.variety, crop.bedLocation].filter(Boolean).join(" · ") || c.cropCycle}
+        description={crop.notes ?? c.plantedSummary(formatDate(crop.plantedDate), crop.plantedQuantity)}
         actions={
           <>
             <Badge variant={cropStatusVariant[crop.status]} className="bg-white">
-              {enumLabel(crop.status)}
+              {t.common.cropStatus[crop.status]}
             </Badge>
             <Link href={`/crops/new?from=${crop.id}`} className={buttonVariants({ variant: "gold" })}>
-              <RotateCcw /> Start new season
+              <RotateCcw /> {c.startNewSeason}
             </Link>
             <Link href={`/crops/${crop.id}/edit`} className={buttonVariants({ variant: "outline" })}>
-              <Pencil /> Edit
+              <Pencil /> {t.common.actions.edit}
             </Link>
             <span className="rounded-lg bg-white">
               <DeleteButton
                 action={deleteCrop}
                 id={crop.id}
-                confirmText="Delete this crop? Crops with sales are marked completed instead."
+                confirmText={c.deleteConfirm}
               />
             </span>
           </>
@@ -104,7 +114,7 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
           <div className="flex items-center gap-3">
             <CropAvatar name={crop.name} />
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Yield progress</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{c.yieldProgress}</p>
               <p className="text-xl font-extrabold text-gray-900">
                 {crop.expectedYieldKg > 0 ? Math.round((harvested / crop.expectedYieldKg) * 100) : 0}%
               </p>
@@ -112,13 +122,13 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
           </div>
           <ProgressBar className="mt-4" value={crop.expectedYieldKg > 0 ? (harvested / crop.expectedYieldKg) * 100 : 0} />
           <p className="mt-2 text-xs text-gray-500">
-            {formatKg(harvested)} of {formatKg(crop.expectedYieldKg)}
+            {c.ofExpected(formatKg(harvested), formatKg(crop.expectedYieldKg))}
           </p>
         </div>
-        <StatCard label="Sold" value={formatKg(profit?.soldKg ?? 0)} icon={HandCoins} tone="sky" />
-        <StatCard label="Revenue" value={formatCurrency(profit?.revenue ?? 0)} icon={TrendingUp} tone="gold" />
+        <StatCard label={c.sold} value={formatKg(profit?.soldKg ?? 0)} icon={HandCoins} tone="sky" />
+        <StatCard label={c.revenue} value={formatCurrency(profit?.revenue ?? 0)} icon={TrendingUp} tone="gold" />
         <StatCard
-          label={(profit?.profit ?? 0) >= 0 ? "Net profit" : "Net loss"}
+          label={(profit?.profit ?? 0) >= 0 ? c.netProfit : c.netLoss}
           value={formatCurrency(profit?.profit ?? 0)}
           icon={Wallet}
           tone={(profit?.profit ?? 0) >= 0 ? "green" : "red"}
@@ -129,8 +139,8 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              Crop details
-              <Badge variant={cropStatusVariant[crop.status]}>{enumLabel(crop.status)}</Badge>
+              {c.detailsTitle}
+              <Badge variant={cropStatusVariant[crop.status]}>{t.common.cropStatus[crop.status]}</Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -148,21 +158,21 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              Harvest schedule
+              {c.scheduleTitle}
               <Link href={`/harvests/new?cropId=${crop.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                <Plus /> Schedule
+                <Plus /> {c.schedule}
               </Link>
             </CardTitle>
           </CardHeader>
           <Table>
             <THead>
               <tr>
-                <TH>Scheduled</TH>
-                <TH>Expected</TH>
-                <TH>Harvested on</TH>
-                <TH>Actual</TH>
-                <TH>Timing</TH>
-                <TH>Quantity</TH>
+                <TH>{c.scheduled}</TH>
+                <TH>{c.expected}</TH>
+                <TH>{c.harvestedOn}</TH>
+                <TH>{c.actual}</TH>
+                <TH>{c.timing}</TH>
+                <TH>{c.quantity}</TH>
                 <TH />
               </tr>
             </THead>
@@ -182,7 +192,7 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
                   </TD>
                   <TD>
                     <Link href={`/harvests/${h.id}/record`} className="text-xs text-green-700 hover:underline">
-                      {isCompleted(h) ? "Edit" : "Record"}
+                      {isCompleted(h) ? t.common.actions.edit : t.common.actions.record}
                     </Link>
                   </TD>
                 </TR>
@@ -193,7 +203,7 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
 
         <Card>
           <CardHeader>
-            <CardTitle>Crop cycle profitability</CardTitle>
+            <CardTitle>{c.profitTitle}</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="divide-y divide-gray-100 text-sm">
@@ -204,7 +214,7 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
                 </div>
               ))}
               <div className="flex justify-between py-2 font-semibold">
-                <dt>{(profit?.profit ?? 0) >= 0 ? "Net profit" : "Net loss"}</dt>
+                <dt>{(profit?.profit ?? 0) >= 0 ? c.netProfit : c.netLoss}</dt>
                 <dd className={(profit?.profit ?? 0) < 0 ? "text-red-600" : "text-green-700"}>
                   {formatCurrency(profit?.profit ?? 0)}
                 </dd>
@@ -215,15 +225,15 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Fertilizer applied</CardTitle>
+            <CardTitle>{c.fertilizerTitle}</CardTitle>
           </CardHeader>
           <Table>
             <THead>
               <tr>
-                <TH>Date</TH>
-                <TH>Fertilizer</TH>
-                <TH className="text-right">Quantity</TH>
-                <TH>Notes</TH>
+                <TH>{t.common.words.date}</TH>
+                <TH>{c.fertilizer}</TH>
+                <TH className="text-right">{t.common.words.quantity}</TH>
+                <TH>{t.common.words.notes}</TH>
               </tr>
             </THead>
             <TBody>

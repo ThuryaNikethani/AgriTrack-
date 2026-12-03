@@ -9,6 +9,8 @@ import { parseForm, zDate, zOptionalDate, zOptionalText, zPositive } from "@/lib
 import { expectedKgPerHarvest } from "@/lib/harvest";
 import { clearPendingHarvests, scheduleNextHarvest } from "@/lib/harvest-schedule";
 import { NEW_BATCH, suggestNewBatch } from "@/lib/batches";
+import { findVegetable } from "@/lib/vegetables";
+import { getLocale } from "@/i18n/server";
 import type { ActionState } from "@/components/form-helpers";
 
 const cropSchema = z
@@ -46,6 +48,8 @@ const cropSchema = z
   })
   .transform(({ harvestMode, harvestIntervalDays, seasonEndDate, batchId, ...rest }) => ({
     ...rest,
+    // Catalogue vegetables typed in Sinhala or Singlish are saved under one (English) name.
+    name: findVegetable(rest.name)?.name ?? rest.name,
     batchId: batchId ?? null,
     harvestIntervalDays: harvestMode === "REPEATED" ? harvestIntervalDays! : null,
     seasonEndDate: harvestMode === "REPEATED" ? seasonEndDate! : null,
@@ -54,7 +58,7 @@ const cropSchema = z
 /** "new" in the batch select creates the next batch, starting on the planting date. */
 async function resolveBatch(data: { batchId: string | null; plantedDate: Date }) {
   if (data.batchId !== NEW_BATCH) return data.batchId;
-  const batch = await prisma.batch.create({ data: await suggestNewBatch(data.plantedDate) });
+  const batch = await prisma.batch.create({ data: await suggestNewBatch(data.plantedDate, await getLocale()) });
   revalidatePath("/batches");
   return batch.id;
 }

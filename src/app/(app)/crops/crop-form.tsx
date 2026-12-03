@@ -7,7 +7,8 @@ import { createCrop, updateCrop } from "./actions";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
 import { buttonVariants } from "@/components/ui/button";
-import { addDays, formatKg, toDateInput } from "@/lib/utils";
+import { addDays, toDateInput } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 import { expectedKgPerHarvest, plannedHarvestCount } from "@/lib/harvest";
 import { DEFAULT_SEASON_DAYS, VEGETABLES, findVegetable, vegetableLabel } from "@/lib/vegetables";
 
@@ -38,6 +39,8 @@ export function CropForm({
   defaultBatchId?: string;
 }) {
   const [state, formAction] = useActionState(crop ? updateCrop : createCrop, initialActionState);
+  const t = useT();
+  const f = t.crops.form;
   const formRef = useRef<HTMLFormElement>(null);
   const e = state.errors ?? {};
   const d: Partial<Crop> | undefined = crop ?? template?.values;
@@ -87,7 +90,7 @@ export function CropForm({
       expectedYieldKg: yieldKg,
     };
     const n = plannedHarvestCount(p);
-    setPlan(`About ${n} harvest${n === 1 ? "" : "s"} this season · ${formatKg(expectedKgPerHarvest(p))} each`);
+    setPlan(f.preview(n, t.fmt.kg(expectedKgPerHarvest(p))));
   }
 
   return (
@@ -96,72 +99,70 @@ export function CropForm({
       {template && (
         <div className="rounded-2xl border border-gold-300 bg-gold-50 p-4 text-sm sm:col-span-2">
           <input type="hidden" name="previousCropId" value={template.previousCropId} />
-          <p className="font-semibold text-green-900">New season after {template.previousLabel}</p>
-          <p className="mt-1 text-gray-600">
-            Details are copied from the last cycle. Change the vegetable if you are rotating crops in this bed.
-          </p>
+          <p className="font-semibold text-green-900">{f.seasonAfter(template.previousLabel)}</p>
+          <p className="mt-1 text-gray-600">{f.seasonCopied}</p>
           <label className="mt-3 flex items-center gap-2 font-medium text-gray-800">
             <input type="checkbox" name="completePrevious" value="on" defaultChecked className="h-4 w-4 accent-green-700" />
-            Mark {template.previousLabel} as completed
+            {f.markCompleted(template.previousLabel)}
           </label>
         </div>
       )}
       <div className="sm:col-span-2">
         <FormMessage state={state} />
       </div>
-      <Field label="Batch" htmlFor="batchId" error={e.batchId} className="sm:col-span-2">
+      <Field label={f.batch} htmlFor="batchId" error={e.batchId} className="sm:col-span-2">
         <Select id="batchId" name="batchId" defaultValue={crop ? (crop.batchId ?? "") : (defaultBatchId ?? batches[0]?.id ?? NEW_BATCH)}>
           {batches.map((b) => (
             <option key={b.id} value={b.id}>
               {b.label}
             </option>
           ))}
-          <option value={NEW_BATCH}>+ Start a new batch (named automatically)</option>
-          <option value="">No batch</option>
+          <option value={NEW_BATCH}>{f.newBatch}</option>
+          <option value="">{f.noBatch}</option>
         </Select>
       </Field>
-      <Field label="Vegetable" htmlFor="name" error={e.name}>
+      <Field label={f.vegetable} htmlFor="name" error={e.name}>
         <Input
           id="name"
           name="name"
           list="vegetable-list"
           defaultValue={d?.name}
-          placeholder="Choose or type, e.g. Tomato"
+          placeholder={f.vegetablePlaceholder}
           onChange={() => autofill()}
           onBlur={() => autofill()}
           required
         />
         <datalist id="vegetable-list">
           {VEGETABLES.map((v) => (
-            <option key={v.name} value={v.name} label={vegetableLabel(v)} />
+            <option key={v.name} value={v.name} label={vegetableLabel(v, t.locale)} />
           ))}
         </datalist>
       </Field>
-      <Field label="Scientific name" htmlFor="scientificName" error={e.scientificName}>
+      <Field label={f.scientificName} htmlFor="scientificName" error={e.scientificName}>
         <Input
           id="scientificName"
           name="scientificName"
           defaultValue={d?.scientificName ?? ""}
-          placeholder="e.g. Solanum lycopersicum"
+          placeholder={f.scientificPlaceholder}
           className="italic"
         />
       </Field>
-      <Field label="Variety" htmlFor="variety" error={e.variety}>
+      <Field label={f.variety} htmlFor="variety" error={e.variety}>
         <Input id="variety" name="variety" defaultValue={d?.variety ?? ""} />
       </Field>
-      <Field label="Bed / section" htmlFor="bedLocation" error={e.bedLocation}>
-        <Input id="bedLocation" name="bedLocation" defaultValue={d?.bedLocation ?? ""} placeholder="e.g. Bed A" />
+      <Field label={f.bed} htmlFor="bedLocation" error={e.bedLocation}>
+        <Input id="bedLocation" name="bedLocation" defaultValue={d?.bedLocation ?? ""} placeholder={f.bedPlaceholder} />
       </Field>
-      <Field label="Status" htmlFor="status" error={e.status}>
+      <Field label={f.status} htmlFor="status" error={e.status}>
         <Select id="status" name="status" defaultValue={crop?.status ?? "GROWING"}>
           {statuses.map((s) => (
             <option key={s} value={s}>
-              {s.charAt(0) + s.slice(1).toLowerCase()}
+              {t.common.cropStatus[s]}
             </option>
           ))}
         </Select>
       </Field>
-      <Field label="Planted date" htmlFor="plantedDate" error={e.plantedDate}>
+      <Field label={f.plantedDate} htmlFor="plantedDate" error={e.plantedDate}>
         <Input
           id="plantedDate"
           name="plantedDate"
@@ -171,7 +172,7 @@ export function CropForm({
           required
         />
       </Field>
-      <Field label="Expected harvest date" htmlFor="expectedHarvestDate" error={e.expectedHarvestDate}>
+      <Field label={f.expectedHarvestDate} htmlFor="expectedHarvestDate" error={e.expectedHarvestDate}>
         <Input
           id="expectedHarvestDate"
           name="expectedHarvestDate"
@@ -180,10 +181,10 @@ export function CropForm({
           required
         />
       </Field>
-      <Field label="Number of plants" htmlFor="plantedQuantity" error={e.plantedQuantity}>
+      <Field label={f.plants} htmlFor="plantedQuantity" error={e.plantedQuantity}>
         <Input id="plantedQuantity" name="plantedQuantity" type="number" min={1} defaultValue={d?.plantedQuantity} required />
       </Field>
-      <Field label="Expected yield for the season (kg)" htmlFor="expectedYieldKg" error={e.expectedYieldKg}>
+      <Field label={f.expectedYield} htmlFor="expectedYieldKg" error={e.expectedYieldKg}>
         <Input
           id="expectedYieldKg"
           name="expectedYieldKg"
@@ -195,12 +196,12 @@ export function CropForm({
         />
       </Field>
       <fieldset className="grid gap-4 rounded-2xl border border-green-100 bg-green-50/50 p-4 sm:col-span-2 sm:grid-cols-2">
-        <legend className="px-1 text-sm font-semibold text-green-800">Harvesting</legend>
+        <legend className="px-1 text-sm font-semibold text-green-800">{f.harvesting}</legend>
         <input type="hidden" name="harvestMode" value={repeated ? "REPEATED" : "SINGLE"} />
         <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
           {[
-            { value: false, title: "Single harvest", hint: "Harvested once, e.g. cabbage, carrot, radish" },
-            { value: true, title: "Repeated harvests", hint: "Picked or cut again and again, e.g. spring onion, tomato" },
+            { value: false, title: f.single, hint: f.singleHint },
+            { value: true, title: f.repeated, hint: f.repeatedHint },
           ].map((o) => (
             <label
               key={o.title}
@@ -227,7 +228,7 @@ export function CropForm({
           ))}
         </div>
         <div className={repeated ? "contents" : "hidden"}>
-          <Field label="Harvest every (days)" htmlFor="harvestIntervalDays" error={e.harvestIntervalDays}>
+          <Field label={f.every} htmlFor="harvestIntervalDays" error={e.harvestIntervalDays}>
             <Input
               id="harvestIntervalDays"
               name="harvestIntervalDays"
@@ -235,25 +236,25 @@ export function CropForm({
               min={1}
               max={365}
               defaultValue={d?.harvestIntervalDays ?? ""}
-              placeholder="e.g. 21"
+              placeholder={f.everyPlaceholder}
             />
           </Field>
-          <Field label="Season ends on" htmlFor="seasonEndDate" error={e.seasonEndDate}>
+          <Field label={f.seasonEnds} htmlFor="seasonEndDate" error={e.seasonEndDate}>
             <Input id="seasonEndDate" name="seasonEndDate" type="date" defaultValue={toDateInput(d?.seasonEndDate)} />
           </Field>
           <p className="text-sm text-gray-600 sm:col-span-2">
-            When a harvest is recorded, the next one is scheduled automatically until the season ends.
+            {f.repeatNote}
             {plan && <strong className="mt-1 block text-green-800">{plan}</strong>}
           </p>
         </div>
       </fieldset>
-      <Field label="Notes" htmlFor="notes" error={e.notes} className="sm:col-span-2">
+      <Field label={f.notes} htmlFor="notes" error={e.notes} className="sm:col-span-2">
         <Textarea id="notes" name="notes" defaultValue={crop?.notes ?? ""} />
       </Field>
       <div className="flex gap-2 sm:col-span-2">
-        <SubmitButton>{crop ? "Save changes" : "Add crop"}</SubmitButton>
+        <SubmitButton>{crop ? t.common.actions.saveChanges : f.add}</SubmitButton>
         <Link href={crop ? `/crops/${crop.id}` : "/crops"} className={buttonVariants({ variant: "outline" })}>
-          Cancel
+          {t.common.actions.cancel}
         </Link>
       </div>
     </form>

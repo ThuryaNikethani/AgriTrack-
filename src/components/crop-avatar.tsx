@@ -2,8 +2,9 @@ import Link from "next/link";
 import type { CropStatus } from "@prisma/client";
 import { Badge } from "@/components/ui/badge";
 import { cropStatusVariant } from "@/lib/crops";
-import { cn, enumLabel } from "@/lib/utils";
-import { findVegetable } from "@/lib/vegetables";
+import { cn } from "@/lib/utils";
+import { cropName, findVegetable } from "@/lib/vegetables";
+import { getT } from "@/i18n/server";
 
 const PALETTES = [
   "from-green-400 to-green-700 text-white",
@@ -56,7 +57,8 @@ export function CropAvatar({ name, size = "md" }: { name: string; size?: keyof t
 }
 
 /** Photo strip at the top of a crop card, with the status badge on top. */
-export function CropBanner({ name, status }: { name: string; status: CropStatus }) {
+export async function CropBanner({ name, status }: { name: string; status: CropStatus }) {
+  const t = await getT();
   const photo = findVegetable(name)?.image;
   return (
     <div className="relative h-40 overflow-hidden">
@@ -64,7 +66,7 @@ export function CropBanner({ name, status }: { name: string; status: CropStatus 
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={photo}
-          alt={name}
+          alt={cropName(name, t.locale)}
           loading="lazy"
           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
         />
@@ -75,19 +77,20 @@ export function CropBanner({ name, status }: { name: string; status: CropStatus 
       )}
       <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 to-transparent" />
       <Badge variant={cropStatusVariant[status]} className="absolute right-3 top-3 bg-white/95 shadow">
-        {enumLabel(status)}
+        {t.common.cropStatus[status]}
       </Badge>
     </div>
   );
 }
 
 /** Table cell content: avatar + crop name link + secondary line. */
-export function CropCell({ id, name, sub }: { id: string; name: string; sub?: string | null }) {
+export async function CropCell({ id, name, sub }: { id: string; name: string; sub?: string | null }) {
+  const t = await getT();
   return (
     <Link href={`/crops/${id}`} className="group flex items-center gap-3">
       <CropAvatar name={name} size="sm" />
       <span className="leading-tight">
-        <span className="block font-semibold text-gray-900 group-hover:text-green-700">{name}</span>
+        <span className="block font-semibold text-gray-900 group-hover:text-green-700">{cropName(name, t.locale)}</span>
         {sub && <span className="block text-xs text-gray-500">{sub}</span>}
       </span>
     </Link>

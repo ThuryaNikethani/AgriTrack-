@@ -13,14 +13,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { getFinancialSummary, getPeriodSeries } from "@/lib/finance";
 import { getQuantity, getTiming, harvestRowClass, HARVEST_RULES } from "@/lib/harvest";
-import { customerTypeLabel } from "@/lib/sales";
 import { getStockStatus } from "@/lib/stock";
-import { formatCurrency, formatDate, formatKg, formatNumber, startOfToday } from "@/lib/utils";
+import { startOfToday } from "@/lib/utils";
+import { cropName } from "@/lib/vegetables";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "Dashboard" };
+export async function generateMetadata() {
+  return { title: (await getT()).dashboard.title };
+}
 
 export default async function DashboardPage() {
   const user = await requireUser();
+  const t = await getT();
+  const d = t.dashboard;
+  const { currency: formatCurrency, date: formatDate, kg: formatKg, number: formatNumber } = t.fmt;
   const now = new Date();
   const today = startOfToday();
   const monthStart = startOfMonth(now);
@@ -55,7 +61,7 @@ export default async function DashboardPage() {
         include: { crop: { select: { name: true } } },
       }),
       getFinancialSummary(monthStart, endOfMonth(now)),
-      getPeriodSeries(startOfMonth(subMonths(now, 5)), now, "month"),
+      getPeriodSeries(startOfMonth(subMonths(now, 5)), now, "month", t.locale),
     ]);
 
   const overdue = attentionHarvests.filter((h) => getTiming(h).status === "OVERDUE");
@@ -66,7 +72,7 @@ export default async function DashboardPage() {
     ...fertilizers.map((f) => ({
       id: f.id,
       name: f.name,
-      kind: "Fertilizer",
+      kind: d.reorder.fertilizer,
       quantity: f.currentStock,
       reorderLevel: f.reorderLevel,
       unit: f.unit,
@@ -75,7 +81,7 @@ export default async function DashboardPage() {
     ...items.map((i) => ({
       id: i.id,
       name: i.name,
-      kind: "Inventory",
+      kind: d.reorder.inventory,
       quantity: i.quantity,
       reorderLevel: i.reorderLevel,
       unit: i.unit,
@@ -84,7 +90,7 @@ export default async function DashboardPage() {
   ].filter((s) => getStockStatus(s.quantity, s.reorderLevel) !== "OK");
 
   const harvestChart = activeCrops.map((c) => ({
-    name: c.name,
+    name: cropName(c.name, t.locale),
     expected: Math.round(c.harvests.reduce((s, h) => s + (h.actualDate ? h.expectedQuantityKg : 0), 0) * 100) / 100,
     actual: Math.round(c.harvests.reduce((s, h) => s + (h.actualQuantityKg ?? 0), 0) * 100) / 100,
   }));
@@ -94,38 +100,38 @@ export default async function DashboardPage() {
       <DashboardHero name={user.name ?? "there"} alerts={overdue.length + dueSoon.length + lowStock.length} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Active crops" value={activeCrops.length} icon={Sprout} />
+        <StatCard label={d.stats.activeCrops} value={activeCrops.length} icon={Sprout} />
         <StatCard
-          label="Overdue harvests"
+          label={d.stats.overdueHarvests}
           value={overdue.length}
           icon={AlertTriangle}
           tone={overdue.length ? "red" : "gray"}
-          hint={`${dueSoon.length} due in the next ${HARVEST_RULES.dueSoonDays} days`}
+          hint={d.stats.dueNext(dueSoon.length, HARVEST_RULES.dueSoonDays)}
         />
         <StatCard
-          label="Below-target harvests"
+          label={d.stats.belowTarget}
           value={belowTarget.length}
           icon={TrendingDown}
           tone={belowTarget.length ? "red" : "gray"}
-          hint="In the last 5 harvests"
+          hint={d.stats.inLast5}
         />
         <StatCard
-          label="Stock to reorder"
+          label={d.stats.stockToReorder}
           value={lowStock.length}
           icon={PackageX}
           tone={lowStock.length ? "amber" : "gray"}
-          hint="Fertilizer & supplies"
+          hint={d.stats.fertilizerSupplies}
         />
-        <StatCard label="Revenue this month" value={formatCurrency(month.totalRevenue)} icon={TrendingUp} tone="gold" />
-        <StatCard label="Expenses this month" value={formatCurrency(month.totalExpenses)} icon={TrendingDown} tone="red" />
+        <StatCard label={d.stats.revenueMonth} value={formatCurrency(month.totalRevenue)} icon={TrendingUp} tone="gold" />
+        <StatCard label={d.stats.expensesMonth} value={formatCurrency(month.totalExpenses)} icon={TrendingDown} tone="red" />
         <StatCard
-          label={month.netProfit >= 0 ? "Net profit this month" : "Net loss this month"}
+          label={month.netProfit >= 0 ? d.stats.profitMonth : d.stats.lossMonth}
           value={formatCurrency(month.netProfit)}
           icon={Wallet}
           tone={month.netProfit >= 0 ? "sky" : "red"}
         />
         <StatCard
-          label="Villa supply this month"
+          label={d.stats.villaMonth}
           value={formatKg(month.revenueByCustomer.find((r) => r.type === "VILLA")?.quantityKg ?? 0)}
           icon={Building2}
           tone="gray"
@@ -137,24 +143,24 @@ export default async function DashboardPage() {
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              Harvests needing attention
+              {d.attentionCard.title}
               <Link href="/harvests?filter=pending" className="text-sm font-normal text-green-700 hover:underline">
-                View all
+                {t.common.actions.viewAll}
               </Link>
             </CardTitle>
           </CardHeader>
           <Table>
             <THead>
               <tr>
-                <TH>Crop</TH>
-                <TH>Scheduled</TH>
-                <TH>Expected</TH>
-                <TH>Status</TH>
+                <TH>{t.common.words.crop}</TH>
+                <TH>{d.attentionCard.scheduled}</TH>
+                <TH>{d.attentionCard.expected}</TH>
+                <TH>{t.common.words.status}</TH>
                 <TH />
               </tr>
             </THead>
             <TBody>
-              {attentionHarvests.length === 0 && <EmptyRow colSpan={5} message="No harvests due or overdue." />}
+              {attentionHarvests.length === 0 && <EmptyRow colSpan={5} message={d.attentionCard.empty} />}
               {attentionHarvests.map((h) => (
                 <TR key={h.id} className={harvestRowClass(h)}>
                   <TD>
@@ -167,7 +173,7 @@ export default async function DashboardPage() {
                   </TD>
                   <TD>
                     <Link href={`/harvests/${h.id}/record`} className="text-sm text-green-700 hover:underline">
-                      Record
+                      {t.common.actions.record}
                     </Link>
                   </TD>
                 </TR>
@@ -179,15 +185,15 @@ export default async function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              Reorder reminders
+              {d.reorder.title}
               <Link href="/inventory" className="text-sm font-normal text-green-700 hover:underline">
-                Inventory
+                {d.reorder.link}
               </Link>
             </CardTitle>
           </CardHeader>
           <CardContent>
             {lowStock.length === 0 ? (
-              <p className="py-6 text-center text-sm text-gray-500">All stock levels are fine.</p>
+              <p className="py-6 text-center text-sm text-gray-500">{d.reorder.allFine}</p>
             ) : (
               <ul className="divide-y divide-gray-100">
                 {lowStock.map((s) => (
@@ -197,7 +203,7 @@ export default async function DashboardPage() {
                         {s.name}
                       </Link>
                       <p className="text-xs text-gray-500">
-                        {s.kind} - {formatNumber(s.quantity)} {s.unit} left
+                        {s.kind} - {d.reorder.left(formatNumber(s.quantity), s.unit)}
                       </p>
                     </div>
                     <StockBadge quantity={s.quantity} reorderLevel={s.reorderLevel} />
@@ -210,7 +216,7 @@ export default async function DashboardPage() {
 
         <Card className="xl:col-span-2">
           <CardHeader>
-            <CardTitle>Income &amp; expenses - last 6 months</CardTitle>
+            <CardTitle>{d.incomeChart}</CardTitle>
           </CardHeader>
           <CardContent>
             <IncomeExpenseChart data={series} />
@@ -219,11 +225,11 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent harvests</CardTitle>
+            <CardTitle>{d.recentHarvests.title}</CardTitle>
           </CardHeader>
           <CardContent>
             {recentCompleted.length === 0 ? (
-              <p className="py-6 text-center text-sm text-gray-500">No harvests recorded yet.</p>
+              <p className="py-6 text-center text-sm text-gray-500">{d.recentHarvests.empty}</p>
             ) : (
               <ul className="divide-y divide-gray-100">
                 {recentCompleted.map((h) => (
@@ -231,7 +237,7 @@ export default async function DashboardPage() {
                     <div className="flex items-center gap-3">
                       <CropAvatar name={h.crop.name} size="sm" />
                       <div>
-                        <p className="text-sm font-semibold text-gray-900">{h.crop.name}</p>
+                        <p className="text-sm font-semibold text-gray-900">{cropName(h.crop.name, t.locale)}</p>
                         <p className="text-xs text-gray-500">
                           {formatDate(h.actualDate)} - {formatKg(h.actualQuantityKg)}
                         </p>
@@ -250,13 +256,13 @@ export default async function DashboardPage() {
 
         <Card className="xl:col-span-2">
           <CardHeader>
-            <CardTitle>Harvested vs expected (active crops)</CardTitle>
+            <CardTitle>{d.harvestChart.title}</CardTitle>
           </CardHeader>
           <CardContent>
             {harvestChart.length > 0 ? (
               <HarvestBarChart data={harvestChart} />
             ) : (
-              <p className="py-16 text-center text-sm text-gray-500">No active crops.</p>
+              <p className="py-16 text-center text-sm text-gray-500">{d.harvestChart.empty}</p>
             )}
           </CardContent>
         </Card>
@@ -264,15 +270,15 @@ export default async function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              Recent sales
+              {d.recentSales.title}
               <Link href="/sales" className="text-sm font-normal text-green-700 hover:underline">
-                Sales
+                {d.recentSales.link}
               </Link>
             </CardTitle>
           </CardHeader>
           <CardContent>
             {recentSales.length === 0 ? (
-              <p className="py-6 text-center text-sm text-gray-500">No sales yet.</p>
+              <p className="py-6 text-center text-sm text-gray-500">{d.recentSales.empty}</p>
             ) : (
               <ul className="divide-y divide-gray-100">
                 {recentSales.map((s) => (
@@ -281,10 +287,10 @@ export default async function DashboardPage() {
                       <CropAvatar name={s.crop.name} size="sm" />
                       <div>
                         <p className="text-sm font-semibold text-gray-900">
-                          {s.crop.name} - {formatKg(s.quantityKg)}
+                          {cropName(s.crop.name, t.locale)} - {formatKg(s.quantityKg)}
                         </p>
                         <p className="text-xs text-gray-500">
-                          {formatDate(s.saleDate)} - {customerTypeLabel[s.customerType]}
+                          {formatDate(s.saleDate)} - {t.common.customerType[s.customerType]}
                         </p>
                       </div>
                     </div>

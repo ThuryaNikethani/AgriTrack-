@@ -1,28 +1,27 @@
 import Link from "next/link";
 import { Plus, Sprout } from "lucide-react";
 import { CropBanner, ProgressBar } from "@/components/crop-avatar";
-import { findVegetable } from "@/lib/vegetables";
-import { differenceInCalendarDays, format } from "date-fns";
+import { cropName, cropOtherName } from "@/lib/vegetables";
+import { differenceInCalendarDays } from "date-fns";
 import type { CropStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { FilterTabs } from "@/components/filter-tabs";
 import { getBatchOptions } from "@/lib/batches";
 import { buttonVariants } from "@/components/ui/button";
-import { formatDate, formatKg } from "@/lib/utils";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "Crops" };
+export async function generateMetadata() {
+  return { title: (await getT()).crops.shortTitle };
+}
 
 const VIEWS = {
-  current: { label: "Current season", statuses: ["GROWING", "HARVESTING"] },
-  growing: { label: "Growing", statuses: ["GROWING"] },
-  harvesting: { label: "Harvesting", statuses: ["HARVESTING"] },
-  past: { label: "Past seasons", statuses: ["COMPLETED", "FAILED"] },
-  all: {
-    label: "All",
-    statuses: ["GROWING", "HARVESTING", "COMPLETED", "FAILED"],
-  },
-} as const satisfies Record<string, { label: string; statuses: CropStatus[] }>;
+  current: { statuses: ["GROWING", "HARVESTING"] },
+  growing: { statuses: ["GROWING"] },
+  harvesting: { statuses: ["HARVESTING"] },
+  past: { statuses: ["COMPLETED", "FAILED"] },
+  all: { statuses: ["GROWING", "HARVESTING", "COMPLETED", "FAILED"] },
+} as const satisfies Record<string, { statuses: CropStatus[] }>;
 type View = keyof typeof VIEWS;
 
 export default async function CropsPage({
@@ -31,6 +30,9 @@ export default async function CropsPage({
   searchParams: Promise<{ view?: string; batch?: string }>;
 }) {
   const { view: requested, batch: batchParam } = await searchParams;
+  const t = await getT();
+  const c = t.crops;
+  const { date: formatDate, kg: formatKg } = t.fmt;
   const batches = await getBatchOptions();
   const batch = batches.find((b) => b.id === batchParam);
   // A chosen batch shows all its crops (it may have finished already).
@@ -69,18 +71,18 @@ export default async function CropsPage({
   const grouped = (view === "past" || view === "all") && !batch;
   const groups = new Map<string, typeof crops>();
   for (const crop of crops) {
-    const key = grouped ? (crop.batch?.name ?? `Planted ${format(crop.plantedDate, "MMMM yyyy")}`) : "";
+    const key = grouped ? (crop.batch?.name ?? c.plantedIn(t.fmt.monthYear(crop.plantedDate))) : "";
     groups.set(key, [...(groups.get(key) ?? []), crop]);
   }
 
   return (
     <>
       <PageHeader
-        title="Crop Management"
-        description="Crop cycles in the polytunnel. Start a new season from a crop when its bed is replanted."
+        title={c.title}
+        description={c.description}
         actions={
           <Link href="/crops/new" className={buttonVariants({ variant: "gold" })}>
-            <Plus /> Add crop
+            <Plus /> {c.addCrop}
           </Link>
         }
       />
@@ -89,7 +91,7 @@ export default async function CropsPage({
         className="mb-6"
         tabs={(Object.keys(VIEWS) as View[]).map((v) => ({
           href: hrefFor(v, batch?.id),
-          label: VIEWS[v].label,
+          label: c.views[v],
           active: view === v,
           count: countOf(v),
         }))}
@@ -99,7 +101,7 @@ export default async function CropsPage({
         <FilterTabs
           className="mb-6 ml-0 sm:ml-3"
           tabs={[
-            { href: hrefFor(view, undefined), label: "All batches", active: !batch },
+            { href: hrefFor(view, undefined), label: c.allBatches, active: !batch },
             ...batches.map((b) => ({ href: hrefFor("all", b.id), label: b.label, active: batch?.id === b.id })),
           ]}
         />
@@ -108,9 +110,9 @@ export default async function CropsPage({
       {crops.length === 0 && (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-gray-300 bg-white/70 p-12 text-center text-gray-500">
           <Sprout className="h-8 w-8 text-green-500" />
-          <p>{view === "past" ? "No finished crop cycles yet." : "No crops found."}</p>
+          <p>{view === "past" ? c.emptyPast : c.empty}</p>
           <Link href="/crops/new" className={buttonVariants()}>
-            <Plus /> Add the first crop
+            <Plus /> {c.addFirst}
           </Link>
         </div>
       )}
@@ -147,27 +149,27 @@ export default async function CropsPage({
                     <div className="relative flex items-start gap-4">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-lg font-bold text-gray-900 group-hover:text-green-700">
-                          {crop.name}
+                          {cropName(crop.name, t.locale)}
                         </p>
                         {crop.scientificName && (
                           <p className="truncate text-sm italic text-green-700">{crop.scientificName}</p>
                         )}
                         <p className="truncate text-sm text-gray-500">
                           {[
-                            findVegetable(crop.name)?.localName,
+                            cropOtherName(crop.name, t.locale),
                             crop.variety,
                             crop.bedLocation,
-                            crop.harvestIntervalDays ? `Every ${crop.harvestIntervalDays}d` : null,
+                            crop.harvestIntervalDays ? c.card.every(crop.harvestIntervalDays) : null,
                           ]
                             .filter(Boolean)
-                            .join(" · ") || "Polytunnel"}
+                            .join(" · ") || c.card.polytunnel}
                         </p>
                       </div>
                     </div>
 
                     <div className="relative mt-5">
                       <div className="mb-1.5 flex items-baseline justify-between text-sm">
-                        <span className="font-semibold text-gray-700">Harvested</span>
+                        <span className="font-semibold text-gray-700">{c.card.harvested}</span>
                         <span className="text-gray-500">
                           <strong className="text-gray-900">{formatKg(harvested)}</strong> /{" "}
                           {formatKg(crop.expectedYieldKg)}
@@ -178,11 +180,11 @@ export default async function CropsPage({
 
                     <dl className="relative mt-5 grid grid-cols-3 gap-2 border-t border-gray-100 pt-4 text-center">
                       <div>
-                        <dt className="text-xs text-gray-500">Planted</dt>
+                        <dt className="text-xs text-gray-500">{c.card.planted}</dt>
                         <dd className="text-sm font-semibold text-gray-800">{formatDate(crop.plantedDate)}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-gray-500">{active ? "Next harvest" : "Ended"}</dt>
+                        <dt className="text-xs text-gray-500">{active ? c.card.nextHarvest : c.card.ended}</dt>
                         <dd
                           className={
                             active && daysLeft != null && daysLeft < 0
@@ -195,16 +197,16 @@ export default async function CropsPage({
                             : daysLeft == null
                               ? "-"
                               : daysLeft < 0
-                                ? `${-daysLeft}d overdue`
+                                ? t.common.relative.daysOverdue(-daysLeft)
                                 : daysLeft === 0
-                                  ? "Today"
-                                  : `in ${daysLeft}d`}
+                                  ? t.common.relative.today
+                                  : t.common.relative.inDays(daysLeft)}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-gray-500">Plants · Age</dt>
+                        <dt className="text-xs text-gray-500">{c.card.plantsAge}</dt>
                         <dd className="text-sm font-semibold text-gray-800">
-                          {crop.plantedQuantity} · {age}d
+                          {crop.plantedQuantity} · {c.card.ageDays(age)}
                         </dd>
                       </div>
                     </dl>

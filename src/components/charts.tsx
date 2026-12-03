@@ -16,6 +16,7 @@ import {
   YAxis,
   type TooltipProps,
 } from "recharts";
+import { useT } from "@/i18n/client";
 
 /** Brand palette: green & gold, with a muted red for costs. */
 const COLORS = {
@@ -94,6 +95,7 @@ export function IncomeExpenseChart({
 }: {
   data: { label: string; revenue: number; expenses: number; profit: number }[];
 }) {
+  const c = useT().dashboard.charts;
   return (
     <ResponsiveContainer width="100%" height={300}>
       <ComposedChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} barGap={4}>
@@ -106,24 +108,25 @@ export function IncomeExpenseChart({
         <Area
           type="monotone"
           dataKey="profit"
-          name="Net profit"
+          name={c.netProfit}
           stroke={COLORS.profit}
           strokeWidth={2.5}
           fill="url(#g-profit-area)"
           dot={false}
           activeDot={{ r: 5, strokeWidth: 2, stroke: "#fff" }}
         />
-        <Bar dataKey="revenue" name="Revenue" fill="url(#g-revenue)" radius={[6, 6, 0, 0]} maxBarSize={36} />
-        <Bar dataKey="expenses" name="Expenses" fill="url(#g-expenses)" radius={[6, 6, 0, 0]} maxBarSize={36} />
+        <Bar dataKey="revenue" name={c.revenue} fill="url(#g-revenue)" radius={[6, 6, 0, 0]} maxBarSize={36} />
+        <Bar dataKey="expenses" name={c.expenses} fill="url(#g-expenses)" radius={[6, 6, 0, 0]} maxBarSize={36} />
       </ComposedChart>
     </ResponsiveContainer>
   );
 }
 
 export function BreakdownPie({ data }: { data: { label: string; value: number }[] }) {
+  const c = useT().dashboard.charts;
   const filtered = data.filter((d) => d.value > 0);
   if (filtered.length === 0) {
-    return <p className="py-16 text-center text-sm text-gray-400">No data for this period.</p>;
+    return <p className="py-16 text-center text-sm text-gray-400">{c.noData}</p>;
   }
   const total = filtered.reduce((s, d) => s + d.value, 0);
   return (
@@ -150,7 +153,7 @@ export function BreakdownPie({ data }: { data: { label: string; value: number }[
         </PieChart>
       </ResponsiveContainer>
       <div className="pointer-events-none absolute inset-x-0 top-[45%] -translate-y-1/2 text-center">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Total</p>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">{c.total}</p>
         <p className="text-sm font-extrabold text-gray-900">{compact(total)}</p>
       </div>
     </div>
@@ -162,6 +165,7 @@ export function CropProfitChart({
 }: {
   data: { name: string; revenue: number; totalCost: number; profit: number }[];
 }) {
+  const c = useT().dashboard.charts;
   return (
     <ResponsiveContainer width="100%" height={300}>
       <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} barGap={4}>
@@ -171,9 +175,9 @@ export function CropProfitChart({
         <YAxis tickFormatter={compact} tick={axis} axisLine={false} tickLine={false} width={50} />
         <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgb(51 154 67 / 0.06)" }} />
         <Legend {...legendProps} />
-        <Bar dataKey="revenue" name="Revenue" fill="url(#g-revenue)" radius={[6, 6, 0, 0]} maxBarSize={32} />
-        <Bar dataKey="totalCost" name="Cost" fill="url(#g-expenses)" radius={[6, 6, 0, 0]} maxBarSize={32} />
-        <Bar dataKey="profit" name="Profit" fill="url(#g-profit)" radius={[6, 6, 0, 0]} maxBarSize={32} />
+        <Bar dataKey="revenue" name={c.revenue} fill="url(#g-revenue)" radius={[6, 6, 0, 0]} maxBarSize={32} />
+        <Bar dataKey="totalCost" name={c.cost} fill="url(#g-expenses)" radius={[6, 6, 0, 0]} maxBarSize={32} />
+        <Bar dataKey="profit" name={c.profit} fill="url(#g-profit)" radius={[6, 6, 0, 0]} maxBarSize={32} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -184,6 +188,7 @@ export function HarvestBarChart({
 }: {
   data: { name: string; expected: number; actual: number }[];
 }) {
+  const c = useT().dashboard.charts;
   return (
     <ResponsiveContainer width="100%" height={280}>
       <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} barGap={4}>
@@ -193,8 +198,8 @@ export function HarvestBarChart({
         <YAxis tick={axis} axisLine={false} tickLine={false} unit=" kg" width={60} />
         <Tooltip content={<ChartTooltip unit="kg" />} cursor={{ fill: "rgb(51 154 67 / 0.06)" }} />
         <Legend {...legendProps} />
-        <Bar dataKey="expected" name="Expected" fill="url(#g-expected)" radius={[6, 6, 0, 0]} maxBarSize={36} />
-        <Bar dataKey="actual" name="Harvested" fill="url(#g-revenue)" radius={[6, 6, 0, 0]} maxBarSize={36} />
+        <Bar dataKey="expected" name={c.expected} fill="url(#g-expected)" radius={[6, 6, 0, 0]} maxBarSize={36} />
+        <Bar dataKey="actual" name={c.harvested} fill="url(#g-revenue)" radius={[6, 6, 0, 0]} maxBarSize={36} />
       </BarChart>
     </ResponsiveContainer>
   );

@@ -1,31 +1,27 @@
 import Link from "next/link";
 import { FileBarChart, HandCoins, Receipt, ShoppingBasket } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import { getT } from "@/i18n/server";
 
 const actions = [
-  { href: "/harvests?filter=pending", label: "Record harvest", icon: ShoppingBasket },
-  { href: "/sales", label: "Record sale", icon: HandCoins },
-  { href: "/expenses", label: "Add expense", icon: Receipt },
-  { href: "/reports", label: "Reports", icon: FileBarChart },
-];
+  { href: "/harvests?filter=pending", key: "recordHarvest", icon: ShoppingBasket },
+  { href: "/sales", key: "recordSale", icon: HandCoins },
+  { href: "/expenses", key: "addExpense", icon: Receipt },
+  { href: "/reports", key: "reports", icon: FileBarChart },
+] as const;
 
-function greeting() {
+function greetingKey(): "morning" | "afternoon" | "evening" {
   const hour = Number(
     new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Asia/Colombo" }).format(new Date()),
   );
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return "morning";
+  if (hour < 17) return "afternoon";
+  return "evening";
 }
 
-export function DashboardHero({ name, alerts }: { name: string; alerts: number }) {
-  const today = new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Colombo",
-  }).format(new Date());
+export async function DashboardHero({ name, alerts }: { name: string; alerts: number }) {
+  const t = await getT();
+  const today = t.fmt.dateLong(new Date());
 
   return (
     <section className="relative mb-8 animate-fade-up overflow-hidden rounded-3xl bg-green-950 p-6 text-white shadow-lift sm:p-8">
@@ -47,18 +43,16 @@ export function DashboardHero({ name, alerts }: { name: string; alerts: number }
           <div>
             <p className="text-sm font-semibold text-gold-300">{today}</p>
             <h1 className="mt-1 font-display text-3xl font-semibold sm:text-4xl">
-              {greeting()}, {name.split(" ")[0]}
+              {t.dashboard.greet(t.dashboard.greeting[greetingKey()], name.split(" ")[0])}
             </h1>
             <p className="mt-2 max-w-xl text-sm text-green-50/80">
-              {alerts > 0
-                ? `${alerts} item${alerts === 1 ? "" : "s"} need${alerts === 1 ? "s" : ""} your attention in the Kurunduwatta polytunnel today.`
-                : "Everything in the Kurunduwatta polytunnel is on track today."}
+              {t.dashboard.attention(alerts)}
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          {actions.map(({ href, label, icon: Icon }, i) => (
+          {actions.map(({ href, key, icon: Icon }, i) => (
             <Link
               key={href}
               href={href}
@@ -69,7 +63,7 @@ export function DashboardHero({ name, alerts }: { name: string; alerts: number }
               }
             >
               <Icon className="h-4 w-4" />
-              {label}
+              {t.dashboard.quick[key]}
             </Link>
           ))}
         </div>

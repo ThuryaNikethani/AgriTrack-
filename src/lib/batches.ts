@@ -5,6 +5,8 @@ import { getCropProfitability } from "@/lib/finance";
 import { plannedHarvestCount } from "@/lib/harvest";
 import { addDays } from "@/lib/utils";
 import { DEFAULT_SEASON_DAYS } from "@/lib/vegetables";
+import type { Locale } from "@/i18n/config";
+import { dictionaries } from "@/i18n/dictionaries";
 
 export type BatchCropRow = {
   id: string;
@@ -138,10 +140,12 @@ export function getBatchOptions() {
 }
 
 /** Suggested values for a new batch: "Batch 3 - Dec 2026", starting today, about 6 months long. */
-export async function suggestNewBatch(start = new Date()) {
+export async function suggestNewBatch(start = new Date(), locale: Locale = "en") {
   const count = await prisma.batch.count();
+  const t = dictionaries[locale];
+  const month = locale === "si" ? t.fmt.monthYear(start) : format(start, "MMM yyyy");
   return {
-    name: `Batch ${count + 1} - ${format(start, "MMM yyyy")}`,
+    name: t.batches.suggestedName(count + 1, month),
     startDate: start,
     endDate: addDays(start, DEFAULT_SEASON_DAYS),
   };

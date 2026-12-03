@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getT } from "@/i18n/server";
 
 export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
@@ -40,7 +41,8 @@ export function TD({ className, ...props }: React.TdHTMLAttributes<HTMLTableCell
   );
 }
 
-export function EmptyRow({ colSpan, message = "No records yet." }: { colSpan: number; message?: string }) {
+export async function EmptyRow({ colSpan, message }: { colSpan: number; message?: string }) {
+  const t = await getT();
   return (
     <tr>
       <td colSpan={colSpan} className="px-4 py-12">
@@ -48,7 +50,7 @@ export function EmptyRow({ colSpan, message = "No records yet." }: { colSpan: nu
           <span className="rounded-full bg-gray-100 p-3">
             <Inbox className="h-5 w-5" />
           </span>
-          {message}
+          {message ?? t.common.words.noRecords}
         </div>
       </td>
     </tr>

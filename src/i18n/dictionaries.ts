@@ -2,9 +2,12 @@ import type { Locale } from "./config";
 import { formatters } from "./format";
 import { common } from "./messages/common";
 import { nav } from "./messages/nav";
+import { dashboard } from "./messages/dashboard";
+import { crops } from "./messages/crops";
+import { batches } from "./messages/batches";
 
 /** Every text group, in both languages. Add new groups here. */
-const groups = { common, nav };
+const groups = { common, nav, dashboard, crops, batches };
 
 type Groups = typeof groups;
 type Texts = { [K in keyof Groups]: Groups[K]["en"] };
