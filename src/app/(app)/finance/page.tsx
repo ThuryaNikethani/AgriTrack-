@@ -14,6 +14,8 @@ import { getCropProfitability, getFinancialSummary, getPeriodSeries, type Granul
 import { cn } from "@/lib/utils";
 import { cropName } from "@/lib/vegetables";
 import { getT } from "@/i18n/server";
+import { getPaymentsReceived, getTotalOutstanding } from "@/lib/customers";
+import { HandCoins, WalletCards } from "lucide-react";
 
 export async function generateMetadata() {
   return { title: (await getT()).finance.title };
@@ -37,10 +39,12 @@ export default async function FinancePage({
   const c = t.finance;
   const formatCurrency = t.fmt.currency;
 
-  const [series, summary, crops] = await Promise.all([
+  const [series, summary, crops, received, outstanding] = await Promise.all([
     getPeriodSeries(range.from, range.to, view, t.locale),
     getFinancialSummary(range.from, range.to, t.locale),
     getCropProfitability({ from: range.from, to: range.to }),
+    getPaymentsReceived(range.from, range.to),
+    getTotalOutstanding(),
   ]);
 
   const activeCrops = crops
@@ -83,6 +87,14 @@ export default async function FinancePage({
           icon={Percent}
           tone="gray"
           hint={best ? c.stats.mostProfitable(best.name) : undefined}
+        />
+        <StatCard label={c.stats.received} value={formatCurrency(received)} hint={c.stats.receivedHint} icon={HandCoins} tone="green" />
+        <StatCard
+          label={c.stats.toCollect}
+          value={formatCurrency(outstanding)}
+          hint={c.stats.toCollectHint}
+          icon={WalletCards}
+          tone={outstanding > 0 ? "red" : "gray"}
         />
       </div>
 

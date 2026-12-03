@@ -27,6 +27,9 @@ export const dashboard = messages({
     profitMonth: "Net profit this month",
     lossMonth: "Net loss this month",
     villaMonth: "Villa supply this month",
+    receivedMonth: (amount: string) => `Received ${amount}`,
+    toCollect: "To collect",
+    toCollectHint: (n: number) => `${n} unpaid or partly paid sale${n === 1 ? "" : "s"}`,
   },
   attentionCard: {
     title: "Harvests needing attention",
@@ -84,6 +87,9 @@ export const dashboard = messages({
     profitMonth: "මෙම මාසයේ ශුද්ධ ලාභය",
     lossMonth: "මෙම මාසයේ ශුද්ධ අලාභය",
     villaMonth: "මෙම මාසයේ විලාවට සැපයූ ප්‍රමාණය",
+    receivedMonth: (amount: string) => `ලැබුණු මුදල ${amount}`,
+    toCollect: "අය කර ගත යුතු",
+    toCollectHint: (n: number) => `නොගෙවූ හෝ කොටසක් ගෙවූ විකුණුම් ${n}`,
   },
   attentionCard: {
     title: "අවධානය යොමු කළ යුතු අස්වනු",

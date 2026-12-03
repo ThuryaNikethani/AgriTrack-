@@ -57,6 +57,12 @@ export async function getTotalOutstanding() {
   return round(sales.reduce((s, sale) => s + saleBalance(sale).balance, 0));
 }
 
+/** Money received from customers between two dates. */
+export async function getPaymentsReceived(from: Date, to: Date) {
+  const agg = await prisma.payment.aggregate({ where: { date: { gte: from, lte: to } }, _sum: { amount: true } });
+  return round(toNumber(agg._sum.amount));
+}
+
 /** Kilograms of a recorded harvest that are not sold yet. */
 export async function harvestAvailableKg(harvestId: string, exceptSaleId?: string) {
   const harvest = await prisma.harvest.findUnique({

@@ -21,6 +21,7 @@ import {
 } from "@/lib/reports";
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
 import { getBatchOptions } from "@/lib/batches";
+import { getCustomerOptions } from "@/lib/customers";
 import { printedByLabel, requireUser } from "@/lib/session";
 import { getT } from "@/i18n/server";
 
@@ -36,13 +37,14 @@ export default async function ReportsPage({
   const params = await searchParams;
   const t = await getT();
   const r = t.reports;
-  const { type, range, cropId, batchId, customer, category } = resolveReportParams(params);
-  const [report, crops, batches] = await Promise.all([
+  const { type, range, cropId, batchId, customer, customerId, category } = resolveReportParams(params);
+  const [report, crops, batches, buyers] = await Promise.all([
     buildReport(params, printedByLabel(await requireUser(), t.locale), t.locale),
     prisma.crop.findMany({ orderBy: [{ status: "asc" }, { name: "asc" }] }),
     getBatchOptions(),
+    getCustomerOptions(),
   ]);
-  const filters = { cropId, batchId, customer, category };
+  const filters = { cropId, batchId, customer, customerId, category };
   const query = reportQuery({ type, from: range.fromInput, to: range.toInput, ...filters });
   const cfg = reportConfig(type);
   const presets = getPeriodPresets();
@@ -213,7 +215,20 @@ export default async function ReportsPage({
               </Select>
             </div>
           )}
-          {type === "sales" && (
+          {cfg.usesCustomer && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="customerId">{r.page.customer}</Label>
+              <Select id="customerId" name="customerId" defaultValue={customerId ?? ""} className="w-56">
+                <option value="">{r.page.everyCustomer}</option>
+                {buyers.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          {cfg.usesCustomer && (
             <div className="flex flex-col gap-1">
               <Label htmlFor="customer">{r.page.soldTo}</Label>
               <Select id="customer" name="customer" defaultValue={customer ?? ""} className="w-52">

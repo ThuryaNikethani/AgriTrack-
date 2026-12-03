@@ -17,6 +17,8 @@ import { getStockStatus } from "@/lib/stock";
 import { startOfToday } from "@/lib/utils";
 import { cropName } from "@/lib/vegetables";
 import { getT } from "@/i18n/server";
+import { getPaymentsReceived, saleBalance } from "@/lib/customers";
+import { WalletCards } from "lucide-react";
 
 export async function generateMetadata() {
   return { title: (await getT()).dashboard.title };
@@ -31,7 +33,7 @@ export default async function DashboardPage() {
   const today = startOfToday();
   const monthStart = startOfMonth(now);
 
-  const [activeCrops, attentionHarvests, recentCompleted, fertilizers, items, recentSales, month, series] =
+  const [activeCrops, attentionHarvests, recentCompleted, fertilizers, items, recentSales, month, series, receivedMonth, allSales] =
     await Promise.all([
       prisma.crop.findMany({
         where: { status: { in: ["GROWING", "HARVESTING"] } },
@@ -62,7 +64,11 @@ export default async function DashboardPage() {
       }),
       getFinancialSummary(monthStart, endOfMonth(now)),
       getPeriodSeries(startOfMonth(subMonths(now, 5)), now, "month", t.locale),
+      getPaymentsReceived(monthStart, endOfMonth(now)),
+      prisma.sale.findMany({ select: { totalAmount: true, payments: { select: { amount: true } } } }),
     ]);
+  const owed = allSales.map(saleBalance).filter((b) => b.balance > 0);
+  const toCollect = owed.reduce((s, b) => s + b.balance, 0);
 
   const overdue = attentionHarvests.filter((h) => getTiming(h).status === "OVERDUE");
   const dueSoon = attentionHarvests.filter((h) => getTiming(h).status === "DUE_SOON");
@@ -122,7 +128,13 @@ export default async function DashboardPage() {
           tone={lowStock.length ? "amber" : "gray"}
           hint={d.stats.fertilizerSupplies}
         />
-        <StatCard label={d.stats.revenueMonth} value={formatCurrency(month.totalRevenue)} icon={TrendingUp} tone="gold" />
+        <StatCard
+          label={d.stats.revenueMonth}
+          value={formatCurrency(month.totalRevenue)}
+          hint={d.stats.receivedMonth(formatCurrency(receivedMonth))}
+          icon={TrendingUp}
+          tone="gold"
+        />
         <StatCard label={d.stats.expensesMonth} value={formatCurrency(month.totalExpenses)} icon={TrendingDown} tone="red" />
         <StatCard
           label={month.netProfit >= 0 ? d.stats.profitMonth : d.stats.lossMonth}
@@ -131,11 +143,11 @@ export default async function DashboardPage() {
           tone={month.netProfit >= 0 ? "sky" : "red"}
         />
         <StatCard
-          label={d.stats.villaMonth}
-          value={formatKg(month.revenueByCustomer.find((r) => r.type === "VILLA")?.quantityKg ?? 0)}
-          icon={Building2}
-          tone="gray"
-          hint={formatCurrency(month.revenueByCustomer.find((r) => r.type === "VILLA")?.revenue ?? 0)}
+          label={d.stats.toCollect}
+          value={formatCurrency(toCollect)}
+          icon={WalletCards}
+          tone={toCollect > 0 ? "red" : "gray"}
+          hint={d.stats.toCollectHint(owed.length)}
         />
       </div>
 

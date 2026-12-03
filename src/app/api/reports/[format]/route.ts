@@ -27,6 +27,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ form
     cropId: sp.get("cropId") ?? undefined,
     batchId: sp.get("batchId") ?? undefined,
     customer: sp.get("customer") ?? undefined,
+    customerId: sp.get("customerId") ?? undefined,
     category: sp.get("category") ?? undefined,
   }, printedByLabel(session.user, locale), locale);
 

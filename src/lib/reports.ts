@@ -15,7 +15,7 @@ import { REPORT_LABELS_SI } from "@/i18n/messages/reports";
 import { formatLkr, type Report, type ReportColumn, type ReportRow } from "@/lib/report-format";
 import { matchPreset } from "@/lib/report-periods";
 import { getBatchSummaries, type BatchCropRow } from "@/lib/batches";
-import { saleBalance } from "@/lib/customers";
+import { getPaymentsReceived, getTotalOutstanding, saleBalance } from "@/lib/customers";
 
 /** Sidebar module each report belongs to (used to group reports and to show them on each page). */
 export const REPORT_MODULES = [
@@ -40,6 +40,8 @@ type ReportConfig = {
   usesBatch?: boolean;
   /** Current-state report: the date range is not used. */
   snapshot?: boolean;
+  /** Can be limited to one customer and a customer type. */
+  usesCustomer?: boolean;
 };
 
 export const REPORT_TYPES = {
@@ -59,7 +61,16 @@ export const REPORT_TYPES = {
   "fertilizer-stock": { label: "Fertilizer Stock & Purchases Report", module: "Fertilizers", daily: false, usesCrop: false },
   inventory: { label: "Inventory Report", module: "Inventory", daily: false, usesCrop: false, snapshot: true },
   "inventory-movements": { label: "Inventory Movements Report", module: "Inventory", daily: false, usesCrop: false },
-  sales: { label: "Sales Report", module: "Sales", daily: true, usesCrop: true },
+  sales: { label: "Sales Report", module: "Sales", daily: true, usesCrop: true, usesCustomer: true },
+  payments: { label: "Payments Received Report", module: "Sales", daily: true, usesCrop: false, usesCustomer: true },
+  "customer-balances": {
+    label: "Customer Balances Report",
+    module: "Sales",
+    daily: false,
+    usesCrop: false,
+    usesCustomer: true,
+    snapshot: true,
+  },
   expenses: { label: "Expense Report", module: "Expenses", daily: true, usesCrop: true },
   "monthly-financial": { label: "Monthly Financial Report", module: "Finance", daily: false, usesCrop: false },
   "annual-financial": { label: "Annual Financial Report", module: "Finance", daily: false, usesCrop: false },
@@ -82,8 +93,10 @@ export type ReportParams = {
   to?: string;
   cropId?: string;
   batchId?: string;
-  /** Sales report: VILLA / TEA_FACTORY / EXTERNAL */
+  /** Sales reports: VILLA / TEA_FACTORY / EXTERNAL */
   customer?: string;
+  /** Sales reports: one customer */
+  customerId?: string;
   /** Expense report: expense category */
   category?: string;
 };
@@ -103,14 +116,15 @@ export function resolveReportParams(params: ReportParams) {
   const cropId = cfg.usesCrop && params.cropId ? params.cropId : undefined;
   const batchId = (cfg.usesCrop || cfg.usesBatch) && params.batchId ? params.batchId : undefined;
   const customer =
-    type === "sales" && CUSTOMER_TYPES.includes(params.customer as CustomerType)
+    cfg.usesCustomer && CUSTOMER_TYPES.includes(params.customer as CustomerType)
       ? (params.customer as CustomerType)
       : undefined;
+  const customerId = cfg.usesCustomer && params.customerId ? params.customerId : undefined;
   const category =
     type === "expenses" && EXPENSE_CATEGORIES.some((c) => c.value === params.category)
       ? (params.category as ExpenseCategory)
       : undefined;
-  return { type, range, cropId, batchId, customer, category };
+  return { type, range, cropId, batchId, customer, customerId, category };
 }
 
 /**
@@ -155,17 +169,20 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
   /** Fixed labels in the report's language. */
   const L = (text: string) => (locale === "si" ? (REPORT_LABELS_SI[text] ?? text) : text);
   const label = (crop: { name: string; variety?: string | null; bedLocation?: string | null }) => cropLabel(crop, locale);
-  const { type, range, cropId, batchId, customer, category } = resolveReportParams(params);
-  const [crop, batch] = await Promise.all([
+  const { type, range, cropId, batchId, customer, customerId, category } = resolveReportParams(params);
+  const [crop, batch, buyer] = await Promise.all([
     cropId ? prisma.crop.findUnique({ where: { id: cropId } }) : null,
     batchId ? prisma.batch.findUnique({ where: { id: batchId }, include: { crops: { select: { id: true } } } }) : null,
+    customerId ? prisma.customer.findUnique({ where: { id: customerId }, select: { name: true } }) : null,
   ]);
+  const saleWhere = { customerType: customer, customerId };
   // One crop, the crops of one batch, or no crop filter.
   const cropFilter = cropId ?? (batch ? { in: batch.crops.map((c) => c.id) } : undefined);
   const filters = [
     batch ? t.reports.filter.batch(batch.name) : null,
     crop ? t.reports.filter.crop(label(crop)) : null,
     customer ? t.reports.filter.soldTo(t.common.customerType[customer]) : null,
+    buyer ? t.reports.filter.customer(buyer.name) : null,
     category ? t.reports.filter.category(t.common.expenseCategory[category].label) : null,
   ].filter((f): f is string => f !== null);
   const snapshot = reportConfig(type).snapshot;
@@ -307,7 +324,7 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
 
     case "sales": {
       const sales = await prisma.sale.findMany({
-        where: { saleDate: dates, cropId: cropFilter, customerType: customer },
+        where: { saleDate: dates, cropId: cropFilter, ...saleWhere },
         include: { crop: true, customer: { select: { name: true } }, payments: { select: { amount: true } } },
         orderBy: { saleDate: "asc" },
       });
@@ -363,6 +380,184 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
           },
         ],
         notes: [L("Highlighted sales are unpaid (red) or partly paid (yellow).")],
+      };
+    }
+
+    case "payments": {
+      const payments = await prisma.payment.findMany({
+        where: { date: dates, sale: saleWhere },
+        include: { sale: { include: { crop: true, customer: { select: { name: true } } } } },
+        orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+      });
+      const rows: ReportRow[] = payments.map((p) => ({
+        date: p.date.toISOString(),
+        customer: p.sale.customer.name,
+        crop: label(p.sale.crop),
+        saleDate: p.sale.saleDate.toISOString(),
+        method: t.customers.methods[p.method],
+        note: p.note,
+        amount: toNumber(p.amount),
+      }));
+      const byMethod = (["CASH", "BANK_TRANSFER", "CHEQUE", "OTHER"] as const)
+        .map((m) => ({ m, total: payments.filter((p) => p.method === m).reduce((s, p) => s + toNumber(p.amount), 0) }))
+        .filter((x) => x.total > 0);
+      return {
+        ...base,
+        summary: [
+          { label: L("Received"), value: formatLkr(sum(rows, "amount")) },
+          { label: L("Payments"), value: String(rows.length) },
+          ...byMethod.map((x) => ({ label: t.customers.methods[x.m], value: formatLkr(x.total) })),
+        ],
+        sections: [
+          {
+            columns: [
+              { key: "date", header: L("Date"), format: "date" },
+              { key: "customer", header: L("Customer") },
+              { key: "crop", header: L("Vegetable") },
+              { key: "saleDate", header: L("Sale date"), format: "date" },
+              { key: "method", header: L("Method") },
+              { key: "note", header: L("Note") },
+              { key: "amount", header: L("Amount"), format: "currency" },
+            ],
+            rows,
+            totals: { date: L("Total"), amount: sum(rows, "amount") },
+          },
+        ],
+      };
+    }
+
+    case "customer-balances": {
+      const customers = await prisma.customer.findMany({
+        where: { id: customerId, type: customer },
+        orderBy: { name: "asc" },
+        include: {
+          sales: {
+            orderBy: { saleDate: "asc" },
+            include: { crop: true, payments: { orderBy: { date: "asc" } } },
+          },
+        },
+      });
+      // One customer: a statement of each purchase and payment.
+      if (customerId) {
+        const c = customers[0];
+        const sales = (c?.sales ?? []).map((s) => ({ ...s, ...saleBalance(s) }));
+        const saleRows: ReportRow[] = sales.map((s) => ({
+          date: s.saleDate.toISOString(),
+          crop: label(s.crop),
+          quantity: s.quantityKg,
+          total: s.total,
+          paid: s.paid,
+          balance: s.balance,
+          status: t.customers.status[s.status],
+          _highlight: s.status === "UNPAID" ? "danger" : s.status === "PARTLY_PAID" ? "warning" : null,
+        }));
+        const paymentRows: ReportRow[] = sales.flatMap((s) =>
+          s.payments.map((p) => ({
+            date: p.date.toISOString(),
+            crop: label(s.crop),
+            saleDate: s.saleDate.toISOString(),
+            method: t.customers.methods[p.method],
+            note: p.note,
+            amount: toNumber(p.amount),
+          })),
+        );
+        return {
+          ...base,
+          summary: [
+            { label: L("Purchases"), value: String(saleRows.length) },
+            { label: L("Total"), value: formatLkr(sum(saleRows, "total")) },
+            { label: L("Paid"), value: formatLkr(sum(saleRows, "paid")) },
+            { label: L("Balance"), value: formatLkr(sum(saleRows, "balance")) },
+          ],
+          sections: [
+            {
+              title: L("Purchases"),
+              columns: [
+                { key: "date", header: L("Date"), format: "date" },
+                { key: "crop", header: L("Vegetable") },
+                { key: "quantity", header: L("Quantity"), format: "kg" },
+                { key: "total", header: L("Total"), format: "currency" },
+                { key: "paid", header: L("Paid"), format: "currency" },
+                { key: "balance", header: L("Balance"), format: "currency" },
+                { key: "status", header: L("Status") },
+              ],
+              rows: saleRows,
+              totals: {
+                date: L("Total"),
+                quantity: sum(saleRows, "quantity"),
+                total: sum(saleRows, "total"),
+                paid: sum(saleRows, "paid"),
+                balance: sum(saleRows, "balance"),
+              },
+            },
+            {
+              title: L("Payments"),
+              columns: [
+                { key: "date", header: L("Date"), format: "date" },
+                { key: "crop", header: L("Vegetable") },
+                { key: "saleDate", header: L("Sale date"), format: "date" },
+                { key: "method", header: L("Method") },
+                { key: "note", header: L("Note") },
+                { key: "amount", header: L("Amount"), format: "currency" },
+              ],
+              rows: paymentRows,
+              totals: { date: L("Total"), amount: sum(paymentRows, "amount") },
+            },
+          ],
+        };
+      }
+      // All customers: what each one bought, paid and still owes.
+      const rows: ReportRow[] = customers
+        .filter((c) => c.sales.length > 0)
+        .map((c) => {
+          const b = c.sales.map(saleBalance);
+          const total = b.reduce((s, x) => s + x.total, 0);
+          const paid = b.reduce((s, x) => s + x.paid, 0);
+          const balance = b.reduce((s, x) => s + x.balance, 0);
+          return {
+            customer: c.name,
+            type: t.common.customerTypeShort[c.type],
+            phone: c.phone,
+            purchases: c.sales.length,
+            last: c.sales[c.sales.length - 1].saleDate.toISOString(),
+            total,
+            paid,
+            balance,
+            _highlight: balance > 0 ? ("warning" as const) : null,
+          };
+        })
+        .sort((a, b) => Number(b.balance) - Number(a.balance));
+      return {
+        ...base,
+        summary: [
+          { label: L("Customers"), value: String(rows.length) },
+          { label: L("Total revenue"), value: formatLkr(sum(rows, "total")) },
+          { label: L("Received"), value: formatLkr(sum(rows, "paid")) },
+          { label: L("To collect"), value: formatLkr(sum(rows, "balance")) },
+        ],
+        sections: [
+          {
+            columns: [
+              { key: "customer", header: L("Customer") },
+              { key: "type", header: L("Type") },
+              { key: "phone", header: L("Phone") },
+              { key: "purchases", header: L("Purchases"), format: "number" },
+              { key: "last", header: L("Last purchase"), format: "date" },
+              { key: "total", header: L("Total"), format: "currency" },
+              { key: "paid", header: L("Paid"), format: "currency" },
+              { key: "balance", header: L("Balance"), format: "currency" },
+            ],
+            rows,
+            totals: {
+              customer: L("Total"),
+              purchases: sum(rows, "purchases"),
+              total: sum(rows, "total"),
+              paid: sum(rows, "paid"),
+              balance: sum(rows, "balance"),
+            },
+          },
+        ],
+        notes: [L("Highlighted customers still owe money. Choose a customer to see each purchase and payment.")],
       };
     }
 
@@ -424,13 +619,13 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
         summary: [
           { label: L("Total revenue"), value: formatLkr(summary.totalRevenue) },
           { label: L("Total expenses"), value: formatLkr(summary.totalExpenses) },
-          { label: summary.netProfit >= 0 ? "Net profit" : L("Net loss"), value: formatLkr(summary.netProfit) },
+          { label: summary.netProfit >= 0 ? L("Net profit") : L("Net loss"), value: formatLkr(summary.netProfit) },
         ],
         sections: [
           {
-            title: g === "month" ? "Monthly summary" : L("Annual summary"),
+            title: g === "month" ? L("Monthly summary") : L("Annual summary"),
             columns: [
-              { key: "period", header: g === "month" ? "Month" : L("Year") },
+              { key: "period", header: g === "month" ? L("Month") : L("Year") },
               { key: "revenue", header: L("Income"), format: "currency" },
               { key: "expenses", header: L("Expenses"), format: "currency" },
               { key: "profit", header: L("Net profit / loss"), format: "currency" },
@@ -578,7 +773,11 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
     }
 
     case "profit-loss": {
-      const summary = await getFinancialSummary(range.from, range.to, locale);
+      const [summary, received, outstanding] = await Promise.all([
+        getFinancialSummary(range.from, range.to, locale),
+        getPaymentsReceived(range.from, range.to),
+        getTotalOutstanding(),
+      ]);
       const rows: ReportRow[] = [
         ...summary.revenueByCustomer.map((r) => ({ section: L("Income"), item: t.reports.salesItem(r.label), amount: r.revenue })),
         { section: L("Income"), item: L("Total income"), amount: summary.totalRevenue, _highlight: null },
@@ -586,7 +785,7 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
         { section: L("Expenses"), item: L("Total expenses"), amount: summary.totalExpenses },
         {
           section: L("Result"),
-          item: summary.netProfit >= 0 ? "Net profit" : L("Net loss"),
+          item: summary.netProfit >= 0 ? L("Net profit") : L("Net loss"),
           amount: summary.netProfit,
           _highlight: summary.netProfit < 0 ? "danger" : null,
         },
@@ -596,8 +795,10 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
         summary: [
           { label: L("Total income"), value: formatLkr(summary.totalRevenue) },
           { label: L("Total expenses"), value: formatLkr(summary.totalExpenses) },
-          { label: summary.netProfit >= 0 ? "Net profit" : L("Net loss"), value: formatLkr(summary.netProfit) },
+          { label: summary.netProfit >= 0 ? L("Net profit") : L("Net loss"), value: formatLkr(summary.netProfit) },
           { label: L("Profit margin"), value: summary.margin == null ? "-" : `${summary.margin}%` },
+          { label: L("Received"), value: formatLkr(received) },
+          { label: L("To collect"), value: formatLkr(outstanding) },
         ],
         sections: [
           {
@@ -621,7 +822,7 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
           batch: b.name,
           started: b.startDate.toISOString(),
           ends: b.endDate?.toISOString() ?? null,
-          status: b.active ? "Active" : L("Finished"),
+          status: b.active ? L("Active") : L("Finished"),
           crops: b.totals.crops,
           plants: b.totals.plants,
           harvested: b.totals.harvestedKg,
@@ -713,7 +914,7 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
               { label: L("Plants"), value: String(b.totals.plants) },
               { label: L("Harvested"), value: t.reports.ofKg(b.totals.harvestedKg.toFixed(2), b.totals.expectedKg.toFixed(2)) },
               { label: L("Revenue"), value: formatLkr(b.totals.revenue) },
-              { label: b.totals.profit >= 0 ? "Profit" : L("Loss"), value: formatLkr(b.totals.profit) },
+              { label: b.totals.profit >= 0 ? L("Profit") : L("Loss"), value: formatLkr(b.totals.profit) },
             ]
           : [],
         sections: [
@@ -902,7 +1103,7 @@ export async function buildReport(params: ReportParams, printedBy?: string, loca
         date: m.date.toISOString(),
         item: m.item.name,
         category: t.common.inventoryCategory[m.item.category],
-        movement: m.type === "IN" ? "Stock in" : L("Stock out"),
+        movement: m.type === "IN" ? L("Stock in") : L("Stock out"),
         quantity: m.quantity,
         unit: m.item.unit,
         note: m.note,
@@ -1006,12 +1207,14 @@ export function reportQuery(params: {
   cropId?: string;
   batchId?: string;
   customer?: string;
+  customerId?: string;
   category?: string;
 }) {
   const q = new URLSearchParams({ type: params.type, from: params.from, to: params.to });
   if (params.cropId) q.set("cropId", params.cropId);
   if (params.batchId) q.set("batchId", params.batchId);
   if (params.customer) q.set("customer", params.customer);
+  if (params.customerId) q.set("customerId", params.customerId);
   if (params.category) q.set("category", params.category);
   return q.toString();
 }
