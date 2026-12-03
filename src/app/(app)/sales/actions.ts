@@ -11,10 +11,11 @@ import { parseForm, zDate, zNonNegative, zOptionalText, zPositive } from "@/lib/
 import type { ActionState } from "@/components/form-helpers";
 import { getT } from "@/i18n/server";
 import { cropName } from "@/lib/vegetables";
+import { refreshAlerts } from "@/lib/notifications";
 
 const NEW_CUSTOMER = "new";
 
-function revalidateSales(sale?: { cropId: string; customerId: string; harvestId: string | null; id?: string }) {
+async function revalidateSales(sale?: { cropId: string; customerId: string; harvestId: string | null; id?: string }) {
   revalidatePath("/sales");
   revalidatePath("/customers");
   revalidatePath("/dashboard");
@@ -24,6 +25,7 @@ function revalidateSales(sale?: { cropId: string; customerId: string; harvestId:
     if (sale.harvestId) revalidatePath(`/harvests/${sale.harvestId}/record`);
     if (sale.id) revalidatePath(`/sales/${sale.id}`);
   }
+  await refreshAlerts(); // unpaid-sale alerts follow sales and payments right away
 }
 
 const saleSchema = z.object({
@@ -103,7 +105,7 @@ export async function createSale(_prev: ActionState, formData: FormData): Promis
     });
   });
 
-  revalidateSales(sale);
+  await revalidateSales(sale);
   return { ok: true, message: t.sales.messages.recorded(t.fmt.currency(totalAmount)) };
 }
 
@@ -111,7 +113,7 @@ export async function deleteSale(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
   const sale = await prisma.sale.delete({ where: { id } });
-  revalidateSales(sale);
+  await revalidateSales(sale);
 }
 
 const paymentSchema = z.object({
@@ -138,7 +140,7 @@ export async function recordSalePayment(_prev: ActionState, formData: FormData):
     return { ok: false, message: msg, errors: { amount: [msg] } };
   }
   await prisma.payment.create({ data: parsed.data });
-  revalidateSales({ ...sale, id: sale.id });
+  await revalidateSales({ ...sale, id: sale.id });
   return { ok: true, message: p.recorded };
 }
 
@@ -146,7 +148,7 @@ export async function deletePayment(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
   const payment = await prisma.payment.delete({ where: { id }, include: { sale: true } });
-  revalidateSales({ ...payment.sale, id: payment.sale.id });
+  await revalidateSales({ ...payment.sale, id: payment.sale.id });
 }
 
 const editSchema = z.object({
@@ -207,7 +209,7 @@ export async function updateSale(_prev: ActionState, formData: FormData): Promis
       notes: data.notes ?? null,
     },
   });
-  revalidateSales({ ...updated, id });
+  await revalidateSales({ ...updated, id });
   // The previous customer / harvest pages change too.
   revalidatePath(`/customers/${sale.customerId}`);
   if (sale.harvestId) revalidatePath(`/harvests/${sale.harvestId}/record`);

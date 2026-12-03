@@ -9,6 +9,7 @@ import { allocateCustomerPayment, getCustomerSummaries } from "@/lib/customers";
 import { parseForm, zDate, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { getT } from "@/i18n/server";
+import { refreshAlerts } from "@/lib/notifications";
 
 const customerSchema = z.object({
   name: z.string({ required_error: "Name is required" }).min(1).max(100),
@@ -86,5 +87,6 @@ export async function recordCustomerPayment(_prev: ActionState, formData: FormDa
   }
   revalidateCustomers(parsed.data.customerId);
   revalidatePath("/dashboard");
+  await refreshAlerts();
   return { ok: true, message: p.recorded };
 }

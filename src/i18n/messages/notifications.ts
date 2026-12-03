@@ -3,7 +3,7 @@ import { messages } from "../define";
 /** Alert texts. Names and numbers come from the alert's saved data. */
 export const notifications = messages({
   title: "Notifications",
-  description: "Reorder reminders for fertilizer and supplies, upcoming harvests and overdue harvests.",
+  description: "Reorder reminders for fertilizer and supplies, upcoming and overdue harvests, and customers who have not paid.",
   refresh: "Refresh",
   markAll: "Mark all as read",
   markRead: "Mark read",
@@ -15,7 +15,11 @@ export const notifications = messages({
     OUT_OF_STOCK: "Out of stock",
     HARVEST_DUE: "Harvest reminder",
     HARVEST_OVERDUE: "Harvest overdue",
+    PAYMENT_OVERDUE: "Payment due",
   },
+  paymentTitle: (name: string) => `${name} has not paid yet`,
+  paymentMessage: (amount: string, count: number, days: number) =>
+    `${amount} is still owed for ${count} sale(s). The oldest was ${days} day(s) ago.`,
   lowTitle: (name: string) => `${name} is running low`,
   outTitle: (name: string) => `${name} is out of stock`,
   lowFertilizer: (qty: string, unit: string, reorder: string) =>
@@ -34,7 +38,7 @@ export const notifications = messages({
   andMore: (n: number) => ` and ${n} more`,
 })({
   title: "දැනුම්දීම්",
-  description: "පොහොර සහ සැපයුම් ද්‍රව්‍ය නැවත ඇණවුම් කිරීම, ළඟ එන අස්වනු සහ ප්‍රමාද වූ අස්වනු පිළිබඳ සිහිකැඳවීම්.",
+  description: "පොහොර සහ සැපයුම් ද්‍රව්‍ය නැවත ඇණවුම් කිරීම, ළඟ එන සහ ප්‍රමාද වූ අස්වනු, සහ මුදල් නොගෙවූ පාරිභෝගිකයින් පිළිබඳ සිහිකැඳවීම්.",
   refresh: "යාවත්කාලීන කරන්න",
   markAll: "සියල්ල කියවූ ලෙස සලකුණු කරන්න",
   markRead: "කියවූ ලෙස සලකුණු කරන්න",
@@ -46,7 +50,11 @@ export const notifications = messages({
     OUT_OF_STOCK: "තොගය අවසන්",
     HARVEST_DUE: "අස්වනු සිහිකැඳවීම",
     HARVEST_OVERDUE: "අස්වැන්න ප්‍රමාදයි",
+    PAYMENT_OVERDUE: "ගෙවීම් ඉතිරියි",
   },
+  paymentTitle: (name: string) => `${name} තවම මුදල් ගෙවා නැත`,
+  paymentMessage: (amount: string, count: number, days: number) =>
+    `විකුණුම් ${count}කට ${amount}ක් තවම ගෙවිය යුතුයි. පැරණිතම විකුණුම දින ${days}කට පෙරයි.`,
   lowTitle: (name: string) => `${name} තොගය අඩු වෙමින් පවතී`,
   outTitle: (name: string) => `${name} තොගය අවසන්`,
   lowFertilizer: (qty: string, unit: string, reorder: string) =>

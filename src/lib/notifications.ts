@@ -4,13 +4,17 @@ import { isPushConfigured, sendPush } from "@/lib/push";
 import { getTiming } from "@/lib/harvest";
 import { getStockStatus } from "@/lib/stock";
 import { cropName } from "@/lib/vegetables";
+import { saleBalance } from "@/lib/customers";
 import { LOCALES } from "@/i18n/config";
 import { dictionaries, type Dictionary } from "@/i18n/dictionaries";
 
 /** Values saved with an alert so its text can be shown in either language. */
 export type NotificationData = {
-  kind: "fertilizer" | "item" | "harvest";
+  kind: "fertilizer" | "item" | "harvest" | "payment";
   name: string;
+  /** payment: money still owed and how many sales it is for */
+  amount?: number;
+  count?: number;
   quantity?: number;
   unit?: string;
   reorderLevel?: number;
@@ -18,6 +22,11 @@ export type NotificationData = {
   days?: number;
   bed?: string | null;
 };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A customer is reminded about money still owed once a sale is this many days old (env PAYMENT_REMINDER_DAYS, default 14). */
+const PAYMENT_REMINDER_DAYS = Math.max(1, Number(process.env.PAYMENT_REMINDER_DAYS) || 14);
 
 type Candidate = {
   type: NotificationType;
@@ -36,6 +45,12 @@ export function renderNotification(n: AlertLike, t: Dictionary): { title: string
   if (!d || typeof d !== "object" || !("kind" in d)) return { title: n.title, message: n.message };
   const m = t.notifications;
   const num = (v?: number) => t.fmt.number(v ?? 0);
+  if (d.kind === "payment") {
+    return {
+      title: m.paymentTitle(d.name),
+      message: m.paymentMessage(t.fmt.currency(d.amount ?? 0), d.count ?? 0, d.days ?? 0),
+    };
+  }
   if (d.kind === "harvest") {
     const crop = cropName(d.name, t.locale);
     const date = t.fmt.date(d.date);
@@ -56,12 +71,22 @@ export function renderNotification(n: AlertLike, t: Dictionary): { title: string
 
 /** Builds the list of alerts that should currently be active. */
 async function buildCandidates(): Promise<Candidate[]> {
-  const [fertilizers, items, pendingHarvests] = await Promise.all([
+  const reminderCutoff = new Date(Date.now() - PAYMENT_REMINDER_DAYS * DAY_MS);
+  const [fertilizers, items, pendingHarvests, oldSales] = await Promise.all([
     prisma.fertilizer.findMany(),
     prisma.inventoryItem.findMany(),
     prisma.harvest.findMany({
       where: { actualDate: null },
       include: { crop: { select: { id: true, name: true, bedLocation: true, status: true } } },
+    }),
+    prisma.sale.findMany({
+      where: { saleDate: { lte: reminderCutoff } },
+      select: {
+        saleDate: true,
+        totalAmount: true,
+        payments: { select: { amount: true } },
+        customer: { select: { id: true, name: true } },
+      },
     }),
   ]);
 
@@ -109,6 +134,32 @@ async function buildCandidates(): Promise<Candidate[]> {
         bed: h.crop.bedLocation,
         date: h.scheduledDate.toISOString(),
         days,
+      },
+    });
+  }
+
+  // One alert per customer who still owes money for sales older than the reminder period.
+  const owed = new Map<string, { name: string; amount: number; count: number; oldest: Date }>();
+  for (const s of oldSales) {
+    const { balance } = saleBalance(s);
+    if (balance <= 0) continue;
+    const o = owed.get(s.customer.id) ?? { name: s.customer.name, amount: 0, count: 0, oldest: s.saleDate };
+    o.amount += balance;
+    o.count += 1;
+    if (s.saleDate < o.oldest) o.oldest = s.saleDate;
+    owed.set(s.customer.id, o);
+  }
+  for (const [customerId, o] of owed) {
+    add({
+      type: "PAYMENT_OVERDUE",
+      link: `/customers/${customerId}`,
+      dedupeKey: `PAYMENT_OVERDUE:${customerId}`,
+      data: {
+        kind: "payment",
+        name: o.name,
+        amount: Math.round(o.amount * 100) / 100,
+        count: o.count,
+        days: Math.floor((Date.now() - o.oldest.getTime()) / DAY_MS),
       },
     });
   }

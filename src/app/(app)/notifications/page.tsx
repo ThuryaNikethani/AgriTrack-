@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, BellOff, CalendarClock, Check, PackageX, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowRight, BellOff, CalendarClock, Check, PackageX, RefreshCw, Wallet } from "lucide-react";
 import type { NotificationType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { renderNotification, syncNotifications } from "@/lib/notifications";
@@ -38,6 +38,11 @@ const typeStyle: Record<
     icon: AlertTriangle,
     className: "bg-gradient-to-br from-red-400 to-red-600 text-white",
     border: "border-gray-200/70 border-l-red-500",
+  },
+  PAYMENT_OVERDUE: {
+    icon: Wallet,
+    className: "bg-gradient-to-br from-gold-300 to-gold-500 text-green-950",
+    border: "border-gray-200/70 border-l-gold-500",
   },
 };
 
