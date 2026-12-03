@@ -49,7 +49,7 @@ export function photoUrl(publicId: string, thumb: boolean): string {
 export async function deleteCloudPhotos(publicIds: string[]) {
   if (publicIds.length === 0 || !isCloudinaryConfigured()) return;
   try {
-    await client().api.delete_resources(publicIds, { type: "authenticated", resource_type: "image" });
+    await client().api.delete_resources(publicIds, { type: "authenticated", resource_type: "image", invalidate: true });
   } catch (error) {
     console.error("Could not delete photos from Cloudinary", error);
   }
