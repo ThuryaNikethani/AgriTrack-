@@ -4,6 +4,7 @@ import { HandCoins, Pencil, Plus, RotateCcw, TrendingUp, Wallet } from "lucide-r
 import { CropAvatar, ProgressBar } from "@/components/crop-avatar";
 import { StatCard } from "@/components/stat-card";
 import { HarvestQuantityBadge, HarvestTimingBadge } from "@/components/harvest-badges";
+import { HarvestPhotoBadge } from "@/components/harvest-photos";
 import { harvestRowClass, isCompleted, plannedHarvestCount } from "@/lib/harvest";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
@@ -33,7 +34,10 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
     where: { id },
     include: {
       batch: { select: { id: true, name: true } },
-      harvests: { orderBy: { scheduledDate: "asc" } },
+      harvests: {
+        orderBy: { scheduledDate: "asc" },
+        include: { photos: { select: { id: true }, orderBy: { createdAt: "asc" } } },
+      },
       fertilizerUsages: { orderBy: { date: "desc" }, include: { fertilizer: true } },
     },
   });
@@ -173,11 +177,12 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
                 <TH>{c.actual}</TH>
                 <TH>{c.timing}</TH>
                 <TH>{c.quantity}</TH>
+                <TH>{t.harvests.photos.label}</TH>
                 <TH />
               </tr>
             </THead>
             <TBody>
-              {crop.harvests.length === 0 && <EmptyRow colSpan={7} />}
+              {crop.harvests.length === 0 && <EmptyRow colSpan={8} />}
               {crop.harvests.map((h) => (
                 <TR key={h.id} className={harvestRowClass(h)}>
                   <TD>{formatDate(h.scheduledDate)}</TD>
@@ -189,6 +194,9 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
                   </TD>
                   <TD>
                     <HarvestQuantityBadge harvest={h} />
+                  </TD>
+                  <TD>
+                    <HarvestPhotoBadge harvestId={h.id} photos={h.photos} />
                   </TD>
                   <TD>
                     <Link href={`/harvests/${h.id}/record`} className="text-xs text-green-700 hover:underline">

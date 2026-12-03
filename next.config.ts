@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Harvest forms can carry photos (shrunk in the browser first; Vercel accepts up to 4.5 MB).
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   // Report generators run on the Node.js server only.
   serverExternalPackages: ["@react-pdf/renderer", "exceljs", "@sparticuz/chromium", "puppeteer-core"],
   // Ship files the report function loads at runtime: the company logo, pdfkit's

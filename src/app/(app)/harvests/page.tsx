@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { DeleteButton } from "@/components/form-helpers";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { HarvestLegend, HarvestQuantityBadge, HarvestTimingBadge } from "@/components/harvest-badges";
+import { HarvestPhotoBadge } from "@/components/harvest-photos";
 import { HARVEST_RULES, getQuantity, getTiming, harvestRowClass, isCompleted, needsAttention } from "@/lib/harvest";
 import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
@@ -31,7 +32,10 @@ export default async function HarvestsPage({ searchParams }: { searchParams: Pro
 
   const harvests = await prisma.harvest.findMany({
     orderBy: [{ scheduledDate: "desc" }],
-    include: { crop: { select: { id: true, name: true, variety: true, bedLocation: true } } },
+    include: {
+      crop: { select: { id: true, name: true, variety: true, bedLocation: true } },
+      photos: { select: { id: true }, orderBy: { createdAt: "asc" } },
+    },
   });
 
   const overdue = harvests.filter((h) => getTiming(h).status === "OVERDUE");
@@ -100,11 +104,12 @@ export default async function HarvestsPage({ searchParams }: { searchParams: Pro
               <TH>{c.cols.actual}</TH>
               <TH>{c.cols.timing}</TH>
               <TH>{c.cols.quantity}</TH>
+              <TH>{t.harvests.photos.label}</TH>
               <TH className="text-right">{c.cols.actions}</TH>
             </tr>
           </THead>
           <TBody>
-            {visible.length === 0 && <EmptyRow colSpan={8} message={c.empty} />}
+            {visible.length === 0 && <EmptyRow colSpan={9} message={c.empty} />}
             {visible.map((h) => (
               <TR key={h.id} className={cn(harvestRowClass(h))}>
                 <TD>
@@ -119,6 +124,9 @@ export default async function HarvestsPage({ searchParams }: { searchParams: Pro
                 </TD>
                 <TD>
                   <HarvestQuantityBadge harvest={h} />
+                </TD>
+                <TD>
+                  <HarvestPhotoBadge harvestId={h.id} photos={h.photos} />
                 </TD>
                 <TD>
                   <div className="flex items-center justify-end gap-1">

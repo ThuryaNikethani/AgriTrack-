@@ -8,6 +8,8 @@ import { FormMessage, SubmitButton, initialActionState } from "@/components/form
 import { buttonVariants } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
 import { useSinglishGuard } from "@/components/singlish-guard";
+import { PhotoPicker } from "@/components/photo-picker";
+import { MAX_PHOTOS_PER_HARVEST } from "@/lib/harvest-photo-limits";
 
 type CropOption = { id: string; label: string };
 
@@ -54,6 +56,10 @@ export function ScheduleHarvestForm({ crops, defaultCropId }: { crops: CropOptio
       <Field label={f.notes} htmlFor="notes" error={e.notes} className="sm:col-span-2">
         <Textarea id="notes" name="notes" />
       </Field>
+      <div className="sm:col-span-2">
+        <p className="mb-2 text-[14px] font-semibold text-gray-700">{t.harvests.photos.label}</p>
+        <PhotoPicker max={MAX_PHOTOS_PER_HARVEST} error={e.photos} />
+      </div>
       <div className="flex gap-2 sm:col-span-2">
         <SubmitButton>{f.save}</SubmitButton>
         <Link href="/harvests" className={buttonVariants({ variant: "outline" })}>
@@ -69,11 +75,14 @@ export function RecordHarvestForm({
   defaultDate,
   defaultQuantity,
   defaultNotes,
+  photoCount = 0,
 }: {
   harvestId: string;
   defaultDate: string;
   defaultQuantity?: number;
   defaultNotes?: string;
+  /** Photos this harvest already has. */
+  photoCount?: number;
 }) {
   const [state, formAction] = useActionState(recordHarvest, initialActionState);
   const e = state.errors ?? {};
@@ -105,6 +114,12 @@ export function RecordHarvestForm({
       <Field label={f.notes} htmlFor="notes" error={e.notes} className="sm:col-span-2">
         <Textarea id="notes" name="notes" defaultValue={defaultNotes} />
       </Field>
+      {photoCount < MAX_PHOTOS_PER_HARVEST && (
+        <div className="sm:col-span-2">
+          <p className="mb-2 text-[14px] font-semibold text-gray-700">{t.harvests.photos.add}</p>
+          <PhotoPicker max={MAX_PHOTOS_PER_HARVEST - photoCount} error={e.photos} />
+        </div>
+      )}
       <div className="flex gap-2 sm:col-span-2">
         <SubmitButton>{f.record}</SubmitButton>
         <Link href="/harvests" className={buttonVariants({ variant: "outline" })}>

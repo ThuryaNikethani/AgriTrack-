@@ -7,6 +7,7 @@ import { toDateInput } from "@/lib/utils";
 import { cropName } from "@/lib/vegetables";
 import { getT } from "@/i18n/server";
 import { RecordHarvestForm } from "../../harvest-forms";
+import { HarvestPhotoGallery } from "@/components/harvest-photos";
 
 export async function generateMetadata() {
   return { title: (await getT()).harvests.form.recordMeta };
@@ -14,7 +15,10 @@ export async function generateMetadata() {
 
 export default async function RecordHarvestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const harvest = await prisma.harvest.findUnique({ where: { id }, include: { crop: true } });
+  const harvest = await prisma.harvest.findUnique({
+    where: { id },
+    include: { crop: true, photos: { select: { id: true }, orderBy: { createdAt: "asc" } } },
+  });
   if (!harvest) notFound();
   const t = await getT();
   const f = t.harvests.form;
@@ -33,11 +37,18 @@ export default async function RecordHarvestPage({ params }: { params: Promise<{ 
             </span>
             <HarvestTimingBadge harvest={harvest} />
           </div>
+          {harvest.photos.length > 0 && (
+            <div>
+              <p className="mb-2 text-[14px] font-semibold text-gray-700">{t.harvests.photos.title}</p>
+              <HarvestPhotoGallery photos={harvest.photos} />
+            </div>
+          )}
           <RecordHarvestForm
             harvestId={harvest.id}
             defaultDate={toDateInput(harvest.actualDate ?? new Date())}
             defaultQuantity={harvest.actualQuantityKg ?? undefined}
             defaultNotes={harvest.notes ?? undefined}
+            photoCount={harvest.photos.length}
           />
         </CardContent>
       </Card>

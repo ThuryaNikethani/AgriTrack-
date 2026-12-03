@@ -8,6 +8,15 @@ import { requireUser } from "@/lib/session";
 import { parseForm, zDate, zOptionalDate, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { scheduleNextHarvest } from "@/lib/harvest-schedule";
+import { MAX_PHOTOS_PER_HARVEST, addHarvestPhotos, photoFiles, type PhotoError } from "@/lib/harvest-photos";
+import { getT } from "@/i18n/server";
+
+/** Message for a photo that could not be saved. */
+async function photoErrorState(error: PhotoError): Promise<ActionState> {
+  const m = (await getT()).harvests.photos.errors;
+  const message = error === "count" ? m.count(MAX_PHOTOS_PER_HARVEST) : m[error];
+  return { ok: false, message, errors: { photos: [message] } };
+}
 
 function revalidateHarvestPages(cropId: string) {
   revalidatePath("/harvests");
@@ -35,7 +44,12 @@ export async function createHarvest(_prev: ActionState, formData: FormData): Pro
   const parsed = await parseForm(scheduleSchema, formData);
   if (!parsed.success) return parsed.state;
 
-  await prisma.harvest.create({ data: parsed.data });
+  const harvest = await prisma.harvest.create({ data: parsed.data });
+  const photoError = await addHarvestPhotos(harvest.id, photoFiles(formData));
+  if (photoError) {
+    await prisma.harvest.delete({ where: { id: harvest.id } });
+    return photoErrorState(photoError);
+  }
   if (parsed.data.actualDate) {
     await markCropHarvesting(parsed.data.cropId);
     await scheduleNextHarvest(parsed.data.cropId);
@@ -58,6 +72,9 @@ export async function recordHarvest(_prev: ActionState, formData: FormData): Pro
   if (!parsed.success) return parsed.state;
 
   const { id, ...data } = parsed.data;
+  // Photos are checked first, so nothing is changed if one cannot be saved.
+  const photoError = await addHarvestPhotos(id, photoFiles(formData));
+  if (photoError) return photoErrorState(photoError);
   const harvest = await prisma.harvest.update({ where: { id }, data });
   await markCropHarvesting(harvest.cropId);
   await scheduleNextHarvest(harvest.cropId); // repeated crops: plan the next cut
@@ -79,4 +96,12 @@ async function markCropHarvesting(cropId: string) {
     where: { id: cropId, status: "GROWING" },
     data: { status: "HARVESTING" },
   });
+}
+
+export async function deleteHarvestPhoto(formData: FormData) {
+  await requireUser();
+  const id = String(formData.get("id") ?? "");
+  const photo = await prisma.harvestPhoto.delete({ where: { id }, select: { harvestId: true, harvest: { select: { cropId: true } } } });
+  revalidatePath(`/harvests/${photo.harvestId}/record`);
+  revalidateHarvestPages(photo.harvest.cropId);
 }

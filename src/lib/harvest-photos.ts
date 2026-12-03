@@ -1,0 +1,71 @@
+import sharp from "sharp";
+import { prisma } from "@/lib/prisma";
+
+import { MAX_PHOTOS_PER_HARVEST } from "@/lib/harvest-photo-limits";
+
+export { MAX_PHOTOS_PER_HARVEST };
+
+/** Photos are made smaller in the browser first; this limit is a safety net. */
+export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+
+export type PhotoError = "type" | "size" | "count";
+
+/** The uploaded image files from a form ("photos" field). Empty file inputs are ignored. */
+export function photoFiles(formData: FormData): File[] {
+  return formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+}
+
+type Prepared = { data: Buffer; thumb: Buffer; width: number; height: number };
+
+/**
+ * Turns an upload into a JPEG of at most 1600 px plus a 320 px thumbnail.
+ * Rotation from the camera is applied and hidden details (e.g. GPS location) are removed.
+ * Returns null if the file is not a readable image.
+ */
+async function prepare(file: File): Promise<Prepared | null> {
+  try {
+    const input = Buffer.from(await file.arrayBuffer());
+    const base = sharp(input, { failOn: "error" }).rotate();
+    const { data, info } = await base
+      .clone()
+      .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 80, mozjpeg: true })
+      .toBuffer({ resolveWithObject: true });
+    const thumb = await base.clone().resize({ width: 320, height: 320, fit: "cover" }).jpeg({ quality: 70 }).toBuffer();
+    return { data, thumb, width: info.width, height: info.height };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Checks and saves photos for a harvest. Nothing is saved if any file is not
+ * allowed; the error code says why.
+ */
+export async function addHarvestPhotos(harvestId: string, files: File[]): Promise<PhotoError | null> {
+  if (files.length === 0) return null;
+  const existing = await prisma.harvestPhoto.count({ where: { harvestId } });
+  if (existing + files.length > MAX_PHOTOS_PER_HARVEST) return "count";
+  if (files.some((f) => f.size > MAX_PHOTO_BYTES)) return "size";
+  if (files.some((f) => f.type && !IMAGE_TYPES.includes(f.type))) return "type";
+
+  const prepared: Prepared[] = [];
+  for (const file of files) {
+    const p = await prepare(file);
+    if (!p) return "type";
+    prepared.push(p);
+  }
+  await prisma.harvestPhoto.createMany({
+    data: prepared.map((p) => ({
+      harvestId,
+      data: new Uint8Array(p.data),
+      thumb: new Uint8Array(p.thumb),
+      contentType: "image/jpeg",
+      size: p.data.length,
+      width: p.width,
+      height: p.height,
+    })),
+  });
+  return null;
+}

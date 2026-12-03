@@ -161,10 +161,28 @@ model Harvest {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  crop Crop @relation(fields: [cropId], references: [id], onDelete: Cascade)
+  crop   Crop           @relation(fields: [cropId], references: [id], onDelete: Cascade)
+  photos HarvestPhoto[]
 
   @@index([cropId])
   @@index([scheduledDate])
+}
+
+/// Photo of a harvest, kept in the database as a resized JPEG plus a small thumbnail.
+model HarvestPhoto {
+  id          String   @id @default(cuid())
+  harvestId   String
+  data        Bytes
+  thumb       Bytes?
+  contentType String
+  size        Int
+  width       Int?
+  height      Int?
+  createdAt   DateTime @default(now())
+
+  harvest Harvest @relation(fields: [harvestId], references: [id], onDelete: Cascade)
+
+  @@index([harvestId])
 }
 
 // ---------------------------------------------------------------------------

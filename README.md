@@ -19,7 +19,7 @@ AgriTrack keeps crops, batches, harvests, fertilizer, inventory, sales, expenses
 - **Crop Management** – Tracks each crop cycle: vegetable, bed, planting date, number of plants and expected yield
 - **Repeated Harvests** – Crops picked again and again (spring onion, tomato, beans and others) are harvested every N days until the season ends. The next harvest is scheduled automatically
 - **New Seasons & Crop Rotation** – *Start new season* replants a bed with the same or a different vegetable and keeps the previous cycle as history
-- **Harvest Tracking** – Compares scheduled and actual harvest dates and quantities, and highlights overdue, late or below-target harvests
+- **Harvest Tracking** – Compares scheduled and actual harvest dates and quantities, highlights overdue, late or below-target harvests, and keeps up to 6 photos of each harvest
 - **Fertilizer & Inventory** – Records usage per crop, restocking (saved as an expense automatically), stock levels and reorder alerts
 - **Sales & Expenses** – Sales to the Villa, the Tea Factory or outside customers, and costs by category and crop
 - **Financial Analytics** – Daily, monthly and annual profit or loss, revenue by customer, and profit per crop
