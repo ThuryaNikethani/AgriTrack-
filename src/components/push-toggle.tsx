@@ -8,6 +8,7 @@ import {
   savePushSubscription,
   sendTestPush,
 } from "@/app/(app)/notifications/push-actions";
+import { useT } from "@/i18n/client";
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
@@ -35,6 +36,7 @@ export function PushToggle() {
   const [status, setStatus] = useState<Status>("loading");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const p = useT().account.push;
 
   useEffect(() => {
     (async () => {
@@ -71,9 +73,9 @@ export function PushToggle() {
         }));
       const res = await savePushSubscription(sub.toJSON());
       setStatus(res.ok ? "on" : "off");
-      setMessage(res.ok ? "Notifications are on for this device." : "Could not save this device.");
+      setMessage(res.ok ? p.nowOn : p.saveFailed);
     } catch {
-      setMessage("Could not turn on notifications on this device.");
+      setMessage(p.enableFailed);
     } finally {
       setBusy(false);
     }
@@ -90,7 +92,7 @@ export function PushToggle() {
         await sub.unsubscribe();
       }
       setStatus("off");
-      setMessage("Notifications are off for this device.");
+      setMessage(p.nowOff);
     } finally {
       setBusy(false);
     }
@@ -101,7 +103,7 @@ export function PushToggle() {
     setMessage(null);
     try {
       const r = await sendTestPush();
-      setMessage(r.sent > 0 ? "Test notification sent - check your notifications." : "No device received it. Try turning notifications off and on.");
+      setMessage(r.sent > 0 ? p.testSent : p.testFailed);
     } finally {
       setBusy(false);
     }
@@ -115,16 +117,14 @@ export function PushToggle() {
             <Smartphone className="h-6 w-6" />
           </span>
           <div>
-            <p className="font-bold text-gray-900">Phone notifications</p>
+            <p className="font-bold text-gray-900">{p.title}</p>
             <p className="mt-0.5 max-w-xl text-sm text-gray-500">
-              {status === "on" && "This device receives alerts for low stock, upcoming and overdue harvests - even when the phone is locked."}
-              {status === "off" && "Get low-stock and harvest alerts on this phone or computer, even when AgriTrack is closed."}
-              {status === "denied" &&
-                "Notifications are blocked for AgriTrack in this browser. Allow them in the browser / phone settings, then reload this page."}
-              {status === "ios-install" &&
-                "On iPhone, first tap Share → Add to Home Screen, open AgriTrack from the Home Screen, then turn notifications on here."}
-              {status === "unsupported" && "This browser does not support push notifications. Use Chrome on Android or a desktop browser."}
-              {status === "loading" && "Checking this device..."}
+              {status === "on" && p.on}
+              {status === "off" && p.off}
+              {status === "denied" && p.denied}
+              {status === "ios-install" && p.iosInstall}
+              {status === "unsupported" && p.unsupported}
+              {status === "loading" && p.loading}
             </p>
             {message && <p className="mt-1.5 text-sm font-semibold text-green-700">{message}</p>}
           </div>
@@ -132,16 +132,16 @@ export function PushToggle() {
         <div className="flex shrink-0 flex-wrap gap-2">
           {status === "off" && (
             <Button onClick={enable} disabled={busy}>
-              <BellRing /> Turn on
+              <BellRing /> {p.turnOn}
             </Button>
           )}
           {status === "on" && (
             <>
               <Button variant="gold" onClick={test} disabled={busy}>
-                <Send /> Send test
+                <Send /> {p.sendTest}
               </Button>
               <Button variant="outline" onClick={disable} disabled={busy}>
-                <BellOff /> Turn off
+                <BellOff /> {p.turnOff}
               </Button>
             </>
           )}

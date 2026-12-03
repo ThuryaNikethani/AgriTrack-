@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { sendPush } from "@/lib/push";
+import { getT } from "@/i18n/server";
 
 const subscriptionSchema = z.object({
   endpoint: z.string().url(),
@@ -36,10 +37,11 @@ export async function deletePushSubscription(endpoint: string) {
 /** Sends a test notification to the signed-in user's devices. */
 export async function sendTestPush() {
   const user = await requireUser();
+  const p = (await getT()).account.push;
   const result = await sendPush(
     {
-      title: "AgriTrack test notification",
-      body: `Hello${user.name ? ` ${user.name}` : ""}! Push notifications are working on this device.`,
+      title: p.testTitle,
+      body: p.testBody(user.name ?? ""),
       url: "/notifications",
       tag: "agritrack-test",
     },

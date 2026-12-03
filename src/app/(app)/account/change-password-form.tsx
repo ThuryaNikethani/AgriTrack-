@@ -6,12 +6,14 @@ import { changePassword } from "./actions";
 import { Field } from "@/components/ui/form-controls";
 import { PasswordInput, PasswordStrength } from "@/components/password-input";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
+import { useT } from "@/i18n/client";
 
 export function ChangePasswordForm() {
   const [state, formAction] = useActionState(changePassword, initialActionState);
   const [newPassword, setNewPassword] = useState("");
   const ref = useRef<HTMLFormElement>(null);
   const e = state.errors ?? {};
+  const c = useT().account.changePassword;
 
   useEffect(() => {
     if (state.ok) {
@@ -23,10 +25,10 @@ export function ChangePasswordForm() {
   return (
     <form ref={ref} action={formAction} className="grid gap-5">
       <FormMessage state={state} />
-      <Field label="Current password" htmlFor="currentPassword" error={e.currentPassword}>
+      <Field label={c.current} htmlFor="currentPassword" error={e.currentPassword}>
         <PasswordInput id="currentPassword" name="currentPassword" autoComplete="current-password" required />
       </Field>
-      <Field label="New password" htmlFor="newPassword" error={e.newPassword}>
+      <Field label={c.new} htmlFor="newPassword" error={e.newPassword}>
         <PasswordInput
           id="newPassword"
           name="newPassword"
@@ -37,11 +39,11 @@ export function ChangePasswordForm() {
         />
         <PasswordStrength value={newPassword} />
       </Field>
-      <Field label="Confirm new password" htmlFor="confirmPassword" error={e.confirmPassword}>
+      <Field label={c.confirm} htmlFor="confirmPassword" error={e.confirmPassword}>
         <PasswordInput id="confirmPassword" name="confirmPassword" autoComplete="new-password" required />
       </Field>
       <SubmitButton size="lg" className="w-full sm:w-auto">
-        <KeyRound /> Change password
+        <KeyRound /> {c.submit}
       </SubmitButton>
     </form>
   );

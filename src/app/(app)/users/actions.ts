@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/session";
 import { parseForm } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { createAdminCode } from "@/lib/reset-codes";
+import { getT } from "@/i18n/server";
 
 const userSchema = z.object({
   name: z.string({ required_error: "Name is required" }).min(1).max(100),
@@ -21,9 +22,10 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
   const parsed = await parseForm(userSchema, formData);
   if (!parsed.success) return parsed.state;
 
+  const m = (await getT()).users.messages;
   const email = parsed.data.email.toLowerCase();
   if (await prisma.user.findUnique({ where: { email } })) {
-    return { ok: false, message: "A user with this email already exists.", errors: { email: ["Already in use"] } };
+    return { ok: false, message: m.exists, errors: { email: [m.inUse] } };
   }
 
   await prisma.user.create({
@@ -35,7 +37,7 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
     },
   });
   revalidatePath("/users");
-  return { ok: true, message: `Account created for ${parsed.data.name}.` };
+  return { ok: true, message: m.created(parsed.data.name) };
 }
 
 const resetSchema = z.object({
@@ -52,7 +54,7 @@ export async function resetPassword(_prev: ActionState, formData: FormData): Pro
     where: { id: parsed.data.id },
     data: { passwordHash: await bcrypt.hash(parsed.data.password, 10) },
   });
-  return { ok: true, message: "Password updated." };
+  return { ok: true, message: (await getT()).users.messages.passwordUpdated };
 }
 
 export async function toggleActive(formData: FormData) {
@@ -92,8 +94,9 @@ export async function generateResetCode(_prev: ResetCodeState, formData: FormDat
   await requireAdmin();
   const id = String(formData.get("id") ?? "");
   const user = await prisma.user.findUnique({ where: { id }, select: { id: true, active: true } });
-  if (!user) return { error: "User not found." };
-  if (!user.active) return { error: "Enable this account first." };
+  const rc = (await getT()).users.resetCode;
+  if (!user) return { error: rc.notFound };
+  if (!user.active) return { error: rc.enableFirst };
   // A fresh code also lifts a lock from earlier wrong codes.
   await prisma.user.update({ where: { id }, data: { resetFailedAttempts: 0, resetLockedUntil: null } });
   return { code: await createAdminCode(id) };

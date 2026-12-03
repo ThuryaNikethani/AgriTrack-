@@ -1,5 +1,7 @@
 import { BarChart3, Bell, Leaf, ShoppingBasket } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { getT } from "@/i18n/server";
 
 const PHOTOS = [
   "/crops/tomato.jpg",
@@ -10,14 +12,10 @@ const PHOTOS = [
   "/crops/nai-miris.jpg",
 ];
 
-const highlights = [
-  { icon: ShoppingBasket, text: "Every harvest tracked against its schedule and target" },
-  { icon: Bell, text: "Reminders before fertilizer and seeds run out" },
-  { icon: BarChart3, text: "Income, expenses and profit for each crop" },
-];
+const HIGHLIGHT_ICONS = [ShoppingBasket, Bell, BarChart3];
 
 /** Shared layout for the sign-in, forgot-password and reset-password pages. */
-export function AuthLayout({
+export async function AuthLayout({
   title,
   subtitle,
   children,
@@ -28,6 +26,9 @@ export function AuthLayout({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const t = await getT();
+  const l = t.auth.layout;
+  const year = new Date().getFullYear();
   return (
     <main className="relative grid min-h-screen bg-[#f4f5ef] lg:grid-cols-[1.15fr_1fr]">
       {/* Brand panel with polytunnel photos */}
@@ -45,35 +46,38 @@ export function AuthLayout({
           <div className="flex items-center gap-4">
             <BrandLogo className="h-16 w-16 shadow-xl shadow-black/40" />
             <div>
-              <p className="text-lg font-extrabold uppercase tracking-[0.16em]">Athukorala Group</p>
-              <p className="text-sm font-semibold text-gold-300">Kurunduwatta Villa &amp; Cottages</p>
+              <p className="text-lg font-extrabold uppercase tracking-[0.16em]">{l.company}</p>
+              <p className="text-sm font-semibold text-gold-300">{l.place}</p>
             </div>
           </div>
 
           <div className="max-w-xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-gold-300/40 bg-gold-300/15 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-gold-200 backdrop-blur">
-              <Leaf className="h-3.5 w-3.5" /> AgriTrack · Smart Polytunnel
+              <Leaf className="h-3.5 w-3.5" /> {l.badge}
             </span>
             <h1 className="mt-6 font-display text-5xl font-semibold leading-[1.08] xl:text-6xl">
-              Fresh from our polytunnel,
+              {l.headline}
               <span className="block bg-gradient-to-r from-gold-200 via-gold-300 to-gold-400 bg-clip-text text-transparent">
-                managed with care.
+                {l.headline2}
               </span>
             </h1>
             <ul className="mt-10 space-y-4">
-              {highlights.map(({ icon: Icon, text }) => (
+              {l.highlights.map((text, i) => {
+                const Icon = HIGHLIGHT_ICONS[i];
+                return (
                 <li key={text} className="flex items-center gap-4 text-green-50/90">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15 backdrop-blur">
                     <Icon className="h-5 w-5 text-gold-300" />
                   </span>
                   {text}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
 
           <p className="text-xs text-green-100/60">
-            © {new Date().getFullYear()} Athukorala Group (Pvt) Ltd · Pitigala, Sri Lanka
+            {l.copyright(year)}
           </p>
         </div>
       </section>
@@ -84,6 +88,9 @@ export function AuthLayout({
         <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-green-400/15 blur-3xl" />
 
         <div className="relative w-full max-w-md animate-fade-up">
+          <div className="mb-6 flex justify-end">
+            <LanguageSwitcher />
+          </div>
           <div className="mb-8 flex flex-col items-center text-center">
             <BrandLogo className="h-20 w-20 shadow-lg lg:hidden" />
             <p className="mt-4 text-xs font-bold uppercase tracking-[0.22em] text-gold-600 lg:mt-0">AgriTrack</p>
@@ -97,7 +104,7 @@ export function AuthLayout({
 
           {footer && <div className="mt-6 text-center text-sm text-gray-500">{footer}</div>}
           <p className="mt-8 text-center text-xs text-gray-400 lg:hidden">
-            © {new Date().getFullYear()} Athukorala Group (Pvt) Ltd
+            {l.copyrightShort(year)}
           </p>
         </div>
       </section>

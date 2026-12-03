@@ -5,15 +5,19 @@ import { PageHeader } from "@/components/page-header";
 import { PushToggle } from "@/components/push-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { enumLabel, formatDate } from "@/lib/utils";
+import { getT } from "@/i18n/server";
 import { ChangePasswordForm } from "./change-password-form";
 import { RecoveryCodes } from "./recovery-codes";
 import { RECOVERY_CODE_COUNT, countRecoveryCodes } from "@/lib/reset-codes";
 
-export const metadata = { title: "My account" };
+export async function generateMetadata() {
+  return { title: (await getT()).account.title };
+}
 
 export default async function AccountPage() {
   const sessionUser = await requireUser();
+  const t = await getT();
+  const a = t.account;
   const [user, recoveryLeft] = await Promise.all([
     prisma.user.findUnique({
       where: { id: sessionUser.id },
@@ -25,8 +29,8 @@ export default async function AccountPage() {
   return (
     <>
       <PageHeader
-        title="My account"
-        description="Your profile, password, recovery codes and phone notifications."
+        title={a.title}
+        description={a.description}
       />
 
       <div className="mb-6">
@@ -36,39 +40,39 @@ export default async function AccountPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
         <Card className="h-fit">
           <CardHeader>
-            <CardTitle icon={UserRound}>Profile</CardTitle>
+            <CardTitle icon={UserRound}>{a.profile}</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="divide-y divide-gray-100 text-sm">
               <div className="flex justify-between py-2.5">
-                <dt className="text-gray-500">Name</dt>
+                <dt className="text-gray-500">{a.name}</dt>
                 <dd className="font-semibold text-gray-900">{user?.name}</dd>
               </div>
               <div className="flex justify-between py-2.5">
-                <dt className="text-gray-500">Email</dt>
+                <dt className="text-gray-500">{a.email}</dt>
                 <dd className="font-semibold text-gray-900">{user?.email}</dd>
               </div>
               <div className="flex justify-between py-2.5">
-                <dt className="text-gray-500">Role</dt>
+                <dt className="text-gray-500">{a.role}</dt>
                 <dd>
-                  <Badge variant={user?.role === "ADMIN" ? "info" : "default"}>{enumLabel(user?.role ?? "STAFF")}</Badge>
+                  <Badge variant={user?.role === "ADMIN" ? "info" : "default"}>{t.common.roles[user?.role ?? "STAFF"]}</Badge>
                 </dd>
               </div>
               <div className="flex justify-between py-2.5">
-                <dt className="text-gray-500">Member since</dt>
-                <dd className="font-semibold text-gray-900">{formatDate(user?.createdAt)}</dd>
+                <dt className="text-gray-500">{a.memberSince}</dt>
+                <dd className="font-semibold text-gray-900">{t.fmt.date(user?.createdAt)}</dd>
               </div>
             </dl>
             <div className="mt-4 flex items-start gap-3 rounded-xl bg-gold-50 p-3.5 text-sm text-gold-700 ring-1 ring-inset ring-gold-200">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-              <p>Use at least 8 characters with a mix of letters, numbers and symbols. Do not share your password.</p>
+              <p>{a.passwordTip}</p>
             </div>
           </CardContent>
         </Card>
 
         <Card id="password" className="scroll-mt-24">
           <CardHeader>
-            <CardTitle icon={KeyRound}>Change password</CardTitle>
+            <CardTitle icon={KeyRound}>{a.changePassword.title}</CardTitle>
           </CardHeader>
           <CardContent>
             <ChangePasswordForm />
@@ -77,7 +81,7 @@ export default async function AccountPage() {
 
         <Card id="recovery" className="scroll-mt-24 lg:col-start-2">
           <CardHeader>
-            <CardTitle icon={LifeBuoy}>Recovery codes</CardTitle>
+            <CardTitle icon={LifeBuoy}>{a.recovery.title}</CardTitle>
           </CardHeader>
           <CardContent>
             <RecoveryCodes

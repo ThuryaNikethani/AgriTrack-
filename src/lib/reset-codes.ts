@@ -3,6 +3,8 @@ import bcrypt from "bcryptjs";
 import type { ResetCodeKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isPushConfigured, sendPush } from "@/lib/push";
+import { dictionaries } from "@/i18n/dictionaries";
+import { isLocale } from "@/i18n/config";
 
 /**
  * Password reset without email. A user resets their password with one of:
@@ -61,10 +63,12 @@ export async function sendPhoneCode(userId: string): Promise<boolean> {
   await prisma.resetCode.deleteMany({ where: { userId, kind: "PHONE", usedAt: null } });
   const code = sixDigits();
   await createCode(userId, "PHONE", code, new Date(Date.now() + PHONE_CODE_MINUTES * 60_000));
+  const owner = await prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
+  const f = dictionaries[isLocale(owner?.locale) ? owner.locale : "en"].auth.forgot;
   const { sent } = await sendPush(
     {
-      title: `AgriTrack code: ${code}`,
-      body: `Use ${code} to reset your AgriTrack password. It expires in ${PHONE_CODE_MINUTES} minutes. If you did not ask for this, ignore it.`,
+      title: f.pushTitle(code),
+      body: f.pushBody(code, PHONE_CODE_MINUTES),
       url: "/forgot-password",
       tag: "agritrack-reset-code",
     },

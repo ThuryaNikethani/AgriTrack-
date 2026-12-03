@@ -7,6 +7,7 @@ import { Field, Label } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
 import { IconInput, PasswordInput, PasswordStrength } from "@/components/password-input";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
+import { useT } from "@/i18n/client";
 
 /**
  * Step 1: enter the email and get a code on the phone (or a link by email).
@@ -18,6 +19,7 @@ export function ForgotPasswordForm({ emailEnabled }: { emailEnabled: boolean }) 
   const [email, setEmail] = useState("");
   const [phoneState, phoneAction] = useActionState(requestPhoneCode, initialActionState);
   const [linkState, linkAction] = useActionState(requestPasswordReset, initialActionState);
+  const f = useT().auth.forgot;
 
   // Move on to entering the code once it has been sent.
   useEffect(() => {
@@ -34,7 +36,7 @@ export function ForgotPasswordForm({ emailEnabled }: { emailEnabled: boolean }) 
       <FormMessage state={linkState.message ? linkState : phoneState} />
       <form action={phoneAction} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="email">Email address</Label>
+          <Label htmlFor="email">{f.email}</Label>
           <IconInput
             icon={Mail}
             id="email"
@@ -50,20 +52,20 @@ export function ForgotPasswordForm({ emailEnabled }: { emailEnabled: boolean }) 
           {e.email && <p className="text-xs font-medium text-red-600">{e.email[0]}</p>}
         </div>
         <SubmitButton size="lg" className="h-12 w-full text-base">
-          <Smartphone /> Send code to my phone
+          <Smartphone /> {f.sendCode}
         </SubmitButton>
         {emailEnabled && (
           <Button formAction={linkAction} type="submit" variant="outline" size="lg" className="h-12 w-full text-base">
-            <Send /> Email me a reset link
+            <Send /> {f.emailLink}
           </Button>
         )}
       </form>
 
       <div className="rounded-2xl border border-gold-200 bg-gold-50 p-4 text-sm text-gray-700">
-        <p className="font-semibold text-green-900">Already have a code?</p>
-        <p className="mt-1">Use a code from your administrator or one of your recovery codes.</p>
+        <p className="font-semibold text-green-900">{f.haveCode}</p>
+        <p className="mt-1">{f.haveCodeText}</p>
         <Button type="button" variant="secondary" className="mt-3" onClick={() => setStep("code")}>
-          <ShieldCheck /> Enter a code
+          <ShieldCheck /> {f.enterCode}
         </Button>
       </div>
     </div>
@@ -74,6 +76,7 @@ function CodeStep({ email, sentMessage, onBack }: { email: string; sentMessage?:
   const [state, formAction] = useActionState(resetPasswordWithCodeAction, initialActionState);
   const [newPassword, setNewPassword] = useState("");
   const e = state.errors ?? {};
+  const f = useT().auth.forgot;
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
@@ -81,7 +84,7 @@ function CodeStep({ email, sentMessage, onBack }: { email: string; sentMessage?:
         <p className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{sentMessage}</p>
       )}
       <FormMessage state={state} />
-      <Field label="Email address" htmlFor="code-email" error={e.email}>
+      <Field label={f.email} htmlFor="code-email" error={e.email}>
         <IconInput
           icon={Mail}
           id="code-email"
@@ -94,22 +97,22 @@ function CodeStep({ email, sentMessage, onBack }: { email: string; sentMessage?:
           autoFocus={!email}
         />
       </Field>
-      <Field label="Code" htmlFor="code" error={e.code}>
+      <Field label={f.code} htmlFor="code" error={e.code}>
         <IconInput
           icon={KeyRound}
           id="code"
           name="code"
           autoComplete="one-time-code"
-          placeholder="6-digit code or recovery code"
+          placeholder={f.codePlaceholder}
           className="font-mono tracking-widest"
           required
           autoFocus={Boolean(email)}
         />
         <p className="text-xs text-gray-500">
-          From your phone, from your administrator, or a recovery code such as ABCDE-FGH23.
+          {f.codeHint}
         </p>
       </Field>
-      <Field label="New password" htmlFor="newPassword" error={e.newPassword}>
+      <Field label={f.newPassword} htmlFor="newPassword" error={e.newPassword}>
         <PasswordInput
           id="newPassword"
           name="newPassword"
@@ -120,18 +123,18 @@ function CodeStep({ email, sentMessage, onBack }: { email: string; sentMessage?:
         />
         <PasswordStrength value={newPassword} />
       </Field>
-      <Field label="Confirm new password" htmlFor="confirmPassword" error={e.confirmPassword}>
+      <Field label={f.confirmPassword} htmlFor="confirmPassword" error={e.confirmPassword}>
         <PasswordInput id="confirmPassword" name="confirmPassword" autoComplete="new-password" required />
       </Field>
       <SubmitButton size="lg" className="h-12 w-full text-base">
-        <KeyRound /> Reset password
+        <KeyRound /> {f.reset}
       </SubmitButton>
       <button
         type="button"
         onClick={onBack}
         className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-green-700 hover:underline"
       >
-        <ArrowLeft className="h-4 w-4" /> Send a new code
+        <ArrowLeft className="h-4 w-4" /> {f.sendNew}
       </button>
     </form>
   );

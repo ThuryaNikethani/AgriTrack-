@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/session";
 import { parseForm } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { createRecoveryCodes } from "@/lib/reset-codes";
+import { getT } from "@/i18n/server";
 
 const changeSchema = z
   .object({
@@ -29,19 +30,20 @@ export async function changePassword(_prev: ActionState, formData: FormData): Pr
   const parsed = await parseForm(changeSchema, formData);
   if (!parsed.success) return parsed.state;
 
+  const c = (await getT()).account.changePassword;
   const user = await prisma.user.findUnique({ where: { id: sessionUser.id } });
-  if (!user) return { ok: false, message: "Account not found." };
+  if (!user) return { ok: false, message: c.notFound };
 
   const valid = await bcrypt.compare(parsed.data.currentPassword, user.passwordHash);
   if (!valid) {
-    return { ok: false, message: "Current password is incorrect.", errors: { currentPassword: ["Incorrect password"] } };
+    return { ok: false, message: c.incorrect, errors: { currentPassword: [c.incorrectField] } };
   }
 
   await prisma.user.update({
     where: { id: user.id },
     data: { passwordHash: await bcrypt.hash(parsed.data.newPassword, 10) },
   });
-  return { ok: true, message: "Your password has been changed." };
+  return { ok: true, message: c.changed };
 }
 
 export type RecoveryCodesState = { codes?: string[]; error?: string };
@@ -52,7 +54,7 @@ export async function generateRecoveryCodes(_prev: RecoveryCodesState, formData:
   const password = String(formData.get("password") ?? "");
   const user = await prisma.user.findUnique({ where: { id: sessionUser.id } });
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-    return { error: "Your password is not correct." };
+    return { error: (await getT()).account.recovery.wrongPassword };
   }
   const codes = await createRecoveryCodes(user.id);
   revalidatePath("/account");

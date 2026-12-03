@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/password-input";
 import { SubmitButton } from "@/components/form-helpers";
+import { useT } from "@/i18n/client";
 
 /**
  * Recovery codes let a user reset a forgotten password without email or an
@@ -26,14 +27,16 @@ export function RecoveryCodes({
   const [state, formAction] = useActionState<RecoveryCodesState, FormData>(generateRecoveryCodes, {});
   const [copied, setCopied] = useState(false);
   const codes = state.codes;
+  const t = useT();
+  const r = t.account.recovery;
 
   const text = () =>
     [
-      "AgriTrack recovery codes",
-      `Account: ${email}`,
-      `Created: ${new Date().toLocaleString()}`,
+      r.fileTitle,
+      r.fileAccount(email),
+      r.fileCreated(t.fmt.dateTime(new Date())),
       "",
-      "Each code works once. Use one at Forgot password > Enter a code.",
+      r.fileHowTo,
       "",
       ...(codes ?? []),
     ].join("\n");
@@ -51,8 +54,7 @@ export function RecoveryCodes({
         <div className="flex items-start gap-3 rounded-xl bg-gold-50 p-3.5 text-sm text-gold-700 ring-1 ring-inset ring-gold-200">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            <strong>Save these codes now.</strong> They are shown only once. Download or write them down and keep them
-            somewhere safe. Earlier codes no longer work.
+            <strong>{r.saveNow}</strong> {r.saveNowText}
           </p>
         </div>
         <ol className="grid grid-cols-2 gap-2 font-mono text-base font-semibold tracking-wider text-green-900">
@@ -69,10 +71,10 @@ export function RecoveryCodes({
             variant="outline"
             onClick={() => navigator.clipboard?.writeText(text()).then(() => setCopied(true), () => {})}
           >
-            {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
+            {copied ? <Check /> : <Copy />} {copied ? t.common.actions.copied : t.common.actions.copy}
           </Button>
           <Button type="button" variant="outline" onClick={download}>
-            <Download /> Download
+            <Download /> {t.common.actions.download}
           </Button>
         </div>
       </div>
@@ -84,26 +86,23 @@ export function RecoveryCodes({
       {remaining > 0 ? (
         <p className="flex items-center gap-2 rounded-xl bg-green-50 px-3.5 py-3 text-sm text-green-800 ring-1 ring-inset ring-green-100">
           <LifeBuoy className="h-4 w-4 shrink-0" />
-          You have <strong>{remaining}</strong> of {total} recovery codes left.
+          {r.left(remaining, total)}
         </p>
       ) : (
         <p className="flex items-start gap-2 rounded-xl bg-gold-50 px-3.5 py-3 text-sm text-gold-700 ring-1 ring-inset ring-gold-200">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-          {isAdmin
-            ? "You have no recovery codes. As an admin, nobody else can reset your password - create codes and keep them safe."
-            : "You have no recovery codes yet."}
+          {isAdmin ? r.noneAdmin : r.none}
         </p>
       )}
       <p className="text-sm text-gray-600">
-        If you forget your password, open <strong>Forgot password → Enter a code</strong> and use one of these codes. Each
-        code works once.
+        {r.howTo}
       </p>
       <form action={formAction} className="flex flex-col gap-3">
-        <Field label="Your current password" htmlFor="recovery-password" error={state.error}>
+        <Field label={r.currentPassword} htmlFor="recovery-password" error={state.error}>
           <PasswordInput id="recovery-password" name="password" autoComplete="current-password" required />
         </Field>
         <SubmitButton variant={remaining > 0 ? "outline" : "gold"}>
-          <LifeBuoy /> {remaining > 0 ? "Create new codes" : "Create recovery codes"}
+          <LifeBuoy /> {remaining > 0 ? r.createNew : r.create}
         </SubmitButton>
       </form>
     </div>

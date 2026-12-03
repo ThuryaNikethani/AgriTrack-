@@ -9,6 +9,7 @@ import { parseForm } from "@/lib/forms";
 import { isEmailConfigured, sendMail } from "@/lib/email";
 import { createResetToken, findValidToken } from "@/lib/password-reset";
 import { PHONE_CODE_MINUTES, resetPasswordWithCode, sendPhoneCode } from "@/lib/reset-codes";
+import { getT } from "@/i18n/server";
 import type { ActionState } from "@/components/form-helpers";
 
 async function baseUrl() {
@@ -20,18 +21,14 @@ async function baseUrl() {
 }
 
 // The same message is shown whether or not the e-mail exists, so accounts cannot be discovered.
-const SENT_MESSAGE =
-  "If an account exists for that email, a password reset link has been sent. The link is valid for 1 hour.";
 
 export async function requestPasswordReset(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = await parseForm(z.object({ email: z.string({ required_error: "Enter your email" }).email("Enter a valid email") }), formData);
   if (!parsed.success) return parsed.state;
 
+  const t = await getT();
   if (!isEmailConfigured()) {
-    return {
-      ok: false,
-      message: "Password reset by email is not set up yet. Please ask your AgriTrack administrator to reset your password.",
-    };
+    return { ok: false, message: t.auth.forgot.emailNotSetUp };
   }
 
   const user = await prisma.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
@@ -51,7 +48,7 @@ export async function requestPasswordReset(_prev: ActionState, formData: FormDat
       });
     }
   }
-  return { ok: true, message: SENT_MESSAGE };
+  return { ok: true, message: t.auth.forgot.linkSent };
 }
 
 const emailSchema = z.object({ email: z.string({ required_error: "Enter your email" }).email("Enter a valid email") });
@@ -65,10 +62,7 @@ export async function requestPhoneCode(_prev: ActionState, formData: FormData): 
   if (user?.active) await sendPhoneCode(user.id);
 
   // Same answer either way, so accounts cannot be discovered.
-  return {
-    ok: true,
-    message: `If this account has a phone with AgriTrack notifications turned on, a 6-digit code has been sent to it. The code is valid for ${PHONE_CODE_MINUTES} minutes.`,
-  };
+  return { ok: true, message: (await getT()).auth.forgot.codeSent(PHONE_CODE_MINUTES) };
 }
 
 const codeResetSchema = z
@@ -87,9 +81,10 @@ export async function resetPasswordWithCodeAction(_prev: ActionState, formData: 
 
   const result = await resetPasswordWithCode(parsed.data.email, parsed.data.code, parsed.data.newPassword);
   if (!result.ok) {
+    const f = (await getT()).auth.forgot;
     return result.reason === "locked"
-      ? { ok: false, message: `Too many wrong codes. Please try again in ${result.minutes} minute(s).` }
-      : { ok: false, message: "The email or code is wrong, or the code has expired.", errors: { code: ["Check the code"] } };
+      ? { ok: false, message: f.locked(result.minutes ?? 15) }
+      : { ok: false, message: f.wrongCode, errors: { code: [f.checkCode] } };
   }
   redirect("/login?reset=1");
 }
@@ -108,7 +103,7 @@ export async function resetPassword(_prev: ActionState, formData: FormData): Pro
 
   const record = await findValidToken(parsed.data.token);
   if (!record) {
-    return { ok: false, message: "This reset link is invalid or has expired. Please request a new one." };
+    return { ok: false, message: (await getT()).auth.reset.invalid };
   }
 
   await prisma.$transaction([

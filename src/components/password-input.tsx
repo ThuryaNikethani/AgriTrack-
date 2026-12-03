@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Eye, EyeOff, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 
 /** Password field with a lock icon and a show / hide toggle. */
 export function PasswordInput({
@@ -11,6 +12,7 @@ export function PasswordInput({
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { onValueChange?: (value: string) => void }) {
   const [visible, setVisible] = useState(false);
+  const p = useT().auth.password;
   return (
     <div className="relative">
       <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -30,7 +32,7 @@ export function PasswordInput({
         type="button"
         onClick={() => setVisible((v) => !v)}
         className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
-        aria-label={visible ? "Hide password" : "Show password"}
+        aria-label={visible ? p.hide : p.show}
         tabIndex={-1}
       >
         {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -61,6 +63,7 @@ export function IconInput({
 
 /** Simple strength meter: length, mixed case, digits and symbols. */
 export function PasswordStrength({ value }: { value: string }) {
+  const p = useT().auth.password;
   if (!value) return null;
   let score = 0;
   if (value.length >= 8) score++;
@@ -69,7 +72,7 @@ export function PasswordStrength({ value }: { value: string }) {
   if (/\d/.test(value)) score++;
   if (/[^A-Za-z0-9]/.test(value)) score++;
   const level = Math.min(4, Math.max(1, score)) as 1 | 2 | 3 | 4;
-  const labels = { 1: "Weak", 2: "Fair", 3: "Good", 4: "Strong" };
+  const labels = p.levels;
   const colors = { 1: "bg-red-500", 2: "bg-gold-400", 3: "bg-green-400", 4: "bg-green-600" };
   return (
     <div className="mt-2">
@@ -79,8 +82,8 @@ export function PasswordStrength({ value }: { value: string }) {
         ))}
       </div>
       <p className="mt-1 text-xs text-gray-500">
-        Strength: <span className="font-semibold text-gray-700">{labels[level]}</span>
-        {value.length < 8 && " · use at least 8 characters"}
+        {p.strength}: <span className="font-semibold text-gray-700">{labels[level]}</span>
+        {value.length < 8 && p.tooShort}
       </p>
     </div>
   );

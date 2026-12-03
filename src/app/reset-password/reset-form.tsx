@@ -6,17 +6,19 @@ import { resetPassword } from "@/app/forgot-password/actions";
 import { Field } from "@/components/ui/form-controls";
 import { PasswordInput, PasswordStrength } from "@/components/password-input";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
+import { useT } from "@/i18n/client";
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const [state, formAction] = useActionState(resetPassword, initialActionState);
   const [newPassword, setNewPassword] = useState("");
   const e = state.errors ?? {};
+  const f = useT().auth.forgot;
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
       <input type="hidden" name="token" value={token} />
       <FormMessage state={state} />
-      <Field label="New password" htmlFor="newPassword" error={e.newPassword}>
+      <Field label={f.newPassword} htmlFor="newPassword" error={e.newPassword}>
         <PasswordInput
           id="newPassword"
           name="newPassword"
@@ -28,11 +30,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
         />
         <PasswordStrength value={newPassword} />
       </Field>
-      <Field label="Confirm new password" htmlFor="confirmPassword" error={e.confirmPassword}>
+      <Field label={f.confirmPassword} htmlFor="confirmPassword" error={e.confirmPassword}>
         <PasswordInput id="confirmPassword" name="confirmPassword" autoComplete="new-password" required />
       </Field>
       <SubmitButton size="lg" className="h-12 w-full text-base">
-        <KeyRound /> Reset password
+        <KeyRound /> {f.reset}
       </SubmitButton>
     </form>
   );
