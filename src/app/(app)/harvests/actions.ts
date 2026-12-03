@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/session";
 import { parseForm, zDate, zOptionalDate, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { scheduleNextHarvest } from "@/lib/harvest-schedule";
-import { MAX_PHOTOS_PER_HARVEST, addHarvestPhotos, photoFiles, type PhotoError } from "@/lib/harvest-photos";
+import { MAX_PHOTOS_PER_HARVEST, addHarvestPhotos, photoFiles, removeCloudPhotos, type PhotoError } from "@/lib/harvest-photos";
 import { getT } from "@/i18n/server";
 
 /** Message for a photo that could not be saved. */
@@ -86,6 +86,7 @@ export async function recordHarvest(_prev: ActionState, formData: FormData): Pro
 export async function deleteHarvest(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
+  await removeCloudPhotos({ harvestId: id });
   const harvest = await prisma.harvest.delete({ where: { id } });
   revalidateHarvestPages(harvest.cropId);
 }
@@ -101,6 +102,7 @@ async function markCropHarvesting(cropId: string) {
 export async function deleteHarvestPhoto(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
+  await removeCloudPhotos({ id });
   const photo = await prisma.harvestPhoto.delete({ where: { id }, select: { harvestId: true, harvest: { select: { cropId: true } } } });
   revalidatePath(`/harvests/${photo.harvestId}/record`);
   revalidateHarvestPages(photo.harvest.cropId);

@@ -168,11 +168,13 @@ model Harvest {
   @@index([scheduledDate])
 }
 
-/// Photo of a harvest, kept in the database as a resized JPEG plus a small thumbnail.
+/// Photo of a harvest: a resized JPEG kept on Cloudinary (storageKey), or in the
+/// database (data + thumb) when Cloudinary is not set up.
 model HarvestPhoto {
   id          String   @id @default(cuid())
   harvestId   String
-  data        Bytes
+  storageKey  String? // Cloudinary public id
+  data        Bytes?
   thumb       Bytes?
   contentType String
   size        Int

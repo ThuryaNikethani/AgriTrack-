@@ -1,5 +1,7 @@
 import sharp from "sharp";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { deleteCloudPhotos, isCloudinaryConfigured, uploadPhoto } from "@/lib/cloudinary";
 
 import { MAX_PHOTOS_PER_HARVEST } from "@/lib/harvest-photo-limits";
 
@@ -56,6 +58,17 @@ export async function addHarvestPhotos(harvestId: string, files: File[]): Promis
     if (!p) return "type";
     prepared.push(p);
   }
+
+  // Cloudinary when it is set up, otherwise the database.
+  if (isCloudinaryConfigured()) {
+    for (const p of prepared) {
+      const up = await uploadPhoto(p.data);
+      await prisma.harvestPhoto.create({
+        data: { harvestId, storageKey: up.publicId, contentType: "image/jpeg", size: up.bytes, width: up.width, height: up.height },
+      });
+    }
+    return null;
+  }
   await prisma.harvestPhoto.createMany({
     data: prepared.map((p) => ({
       harvestId,
@@ -68,4 +81,13 @@ export async function addHarvestPhotos(harvestId: string, files: File[]): Promis
     })),
   });
   return null;
+}
+
+/**
+ * Removes the Cloudinary copies of photos that are about to be deleted
+ * (one photo, a harvest's photos or a crop's photos).
+ */
+export async function removeCloudPhotos(where: Prisma.HarvestPhotoWhereInput) {
+  const rows = await prisma.harvestPhoto.findMany({ where: { ...where, storageKey: { not: null } }, select: { storageKey: true } });
+  await deleteCloudPhotos(rows.map((r) => r.storageKey!));
 }

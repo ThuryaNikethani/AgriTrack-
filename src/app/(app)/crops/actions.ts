@@ -11,6 +11,7 @@ import { clearPendingHarvests, scheduleNextHarvest } from "@/lib/harvest-schedul
 import { NEW_BATCH, suggestNewBatch } from "@/lib/batches";
 import { findVegetable } from "@/lib/vegetables";
 import { getLocale } from "@/i18n/server";
+import { removeCloudPhotos } from "@/lib/harvest-photos";
 import type { ActionState } from "@/components/form-helpers";
 
 const cropSchema = z
@@ -129,6 +130,7 @@ export async function deleteCrop(formData: FormData) {
     // Sales are financial records - keep them. Mark the crop as completed instead.
     await prisma.crop.update({ where: { id }, data: { status: "COMPLETED" } });
   } else {
+    await removeCloudPhotos({ harvest: { cropId: id } });
     await prisma.crop.delete({ where: { id } });
   }
   revalidatePath("/crops");

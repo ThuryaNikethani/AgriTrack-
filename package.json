@@ -11,6 +11,7 @@
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
+    "photos:to-cloudinary": "tsx --env-file=.env scripts/move-photos-to-cloudinary.ts",
     "db:studio": "prisma studio"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
     "@sparticuz/chromium": "153.0.0",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
+    "cloudinary": "2.11.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "exceljs": "4.4",
