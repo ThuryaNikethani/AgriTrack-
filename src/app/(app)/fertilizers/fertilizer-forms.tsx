@@ -6,6 +6,7 @@ import { createFertilizer, recordPurchase, recordUsage, updateFertilizer } from 
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState, type ActionState } from "@/components/form-helpers";
 import { toDateInput } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 
 /** Clears a form after a successful submission. */
 function useResetOnSuccess(state: ActionState) {
@@ -19,6 +20,8 @@ function useResetOnSuccess(state: ActionState) {
 export function FertilizerForm({ fertilizer }: { fertilizer?: Fertilizer }) {
   const [state, formAction] = useActionState(fertilizer ? updateFertilizer : createFertilizer, initialActionState);
   const e = state.errors ?? {};
+  const t = useT();
+  const f = t.fertilizers.form;
 
   return (
     <form action={formAction} className="grid gap-4 sm:grid-cols-2">
@@ -26,24 +29,24 @@ export function FertilizerForm({ fertilizer }: { fertilizer?: Fertilizer }) {
       <div className="sm:col-span-2">
         <FormMessage state={state} />
       </div>
-      <Field label="Name" htmlFor="name" error={e.name}>
-        <Input id="name" name="name" defaultValue={fertilizer?.name} placeholder="e.g. Compost" required />
+      <Field label={f.name} htmlFor="name" error={e.name}>
+        <Input id="name" name="name" defaultValue={fertilizer?.name} placeholder={f.namePlaceholder} required />
       </Field>
-      <Field label="Type" htmlFor="type" error={e.type}>
+      <Field label={f.type} htmlFor="type" error={e.type}>
         <Select id="type" name="type" defaultValue={fertilizer?.type ?? "ORGANIC"}>
-          <option value="ORGANIC">Organic</option>
-          <option value="CHEMICAL">Chemical</option>
+          <option value="ORGANIC">{t.common.fertilizerType.ORGANIC}</option>
+          <option value="CHEMICAL">{t.common.fertilizerType.CHEMICAL}</option>
         </Select>
       </Field>
-      <Field label="Unit" htmlFor="unit" error={e.unit}>
-        <Input id="unit" name="unit" defaultValue={fertilizer?.unit ?? "kg"} placeholder="kg / L / bags" required />
+      <Field label={f.unit} htmlFor="unit" error={e.unit}>
+        <Input id="unit" name="unit" defaultValue={fertilizer?.unit ?? "kg"} placeholder={f.unitPlaceholder} required />
       </Field>
       {!fertilizer && (
-        <Field label="Opening stock" htmlFor="currentStock" error={e.currentStock}>
+        <Field label={f.openingStock} htmlFor="currentStock" error={e.currentStock}>
           <Input id="currentStock" name="currentStock" type="number" step="0.01" min={0} defaultValue={0} />
         </Field>
       )}
-      <Field label="Reorder level (notify below)" htmlFor="reorderLevel" error={e.reorderLevel}>
+      <Field label={f.reorderLevel} htmlFor="reorderLevel" error={e.reorderLevel}>
         <Input
           id="reorderLevel"
           name="reorderLevel"
@@ -53,14 +56,14 @@ export function FertilizerForm({ fertilizer }: { fertilizer?: Fertilizer }) {
           defaultValue={fertilizer?.reorderLevel ?? 0}
         />
       </Field>
-      <Field label="Supplier" htmlFor="supplier" error={e.supplier}>
+      <Field label={f.supplier} htmlFor="supplier" error={e.supplier}>
         <Input id="supplier" name="supplier" defaultValue={fertilizer?.supplier ?? ""} />
       </Field>
-      <Field label="Notes" htmlFor="notes" error={e.notes} className="sm:col-span-2">
+      <Field label={f.notes} htmlFor="notes" error={e.notes} className="sm:col-span-2">
         <Textarea id="notes" name="notes" defaultValue={fertilizer?.notes ?? ""} />
       </Field>
       <div className="sm:col-span-2">
-        <SubmitButton>{fertilizer ? "Save changes" : "Add fertilizer"}</SubmitButton>
+        <SubmitButton>{fertilizer ? t.common.actions.saveChanges : f.add}</SubmitButton>
       </div>
     </form>
   );
@@ -78,15 +81,17 @@ export function UsageForm({
   const [state, formAction] = useActionState(recordUsage, initialActionState);
   const ref = useResetOnSuccess(state);
   const e = state.errors ?? {};
+  const t = useT();
+  const f = t.fertilizers.form;
 
   return (
     <form ref={ref} action={formAction} className="grid gap-3">
       <input type="hidden" name="fertilizerId" value={fertilizerId} />
       <FormMessage state={state} />
-      <Field label="Crop" htmlFor="usage-crop" error={e.cropId}>
+      <Field label={f.crop} htmlFor="usage-crop" error={e.cropId}>
         <Select id="usage-crop" name="cropId" defaultValue="" required>
           <option value="" disabled>
-            Select a crop
+            {f.selectCrop}
           </option>
           {crops.map((c) => (
             <option key={c.id} value={c.id}>
@@ -96,17 +101,17 @@ export function UsageForm({
         </Select>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Date" htmlFor="usage-date" error={e.date}>
+        <Field label={f.date} htmlFor="usage-date" error={e.date}>
           <Input id="usage-date" name="date" type="date" defaultValue={toDateInput(new Date())} required />
         </Field>
-        <Field label={`Quantity (${unit})`} htmlFor="usage-qty" error={e.quantity}>
+        <Field label={f.quantity(unit)} htmlFor="usage-qty" error={e.quantity}>
           <Input id="usage-qty" name="quantity" type="number" step="0.01" min={0} required />
         </Field>
       </div>
-      <Field label="Notes" htmlFor="usage-notes" error={e.notes}>
+      <Field label={f.notes} htmlFor="usage-notes" error={e.notes}>
         <Input id="usage-notes" name="notes" />
       </Field>
-      <SubmitButton variant="secondary">Record usage</SubmitButton>
+      <SubmitButton variant="secondary">{f.recordUsage}</SubmitButton>
     </form>
   );
 }
@@ -115,24 +120,26 @@ export function PurchaseForm({ fertilizerId, unit }: { fertilizerId: string; uni
   const [state, formAction] = useActionState(recordPurchase, initialActionState);
   const ref = useResetOnSuccess(state);
   const e = state.errors ?? {};
+  const t = useT();
+  const f = t.fertilizers.form;
 
   return (
     <form ref={ref} action={formAction} className="grid gap-3">
       <input type="hidden" name="fertilizerId" value={fertilizerId} />
       <FormMessage state={state} />
-      <Field label="Purchase date" htmlFor="purchase-date" error={e.date}>
+      <Field label={f.purchaseDate} htmlFor="purchase-date" error={e.date}>
         <Input id="purchase-date" name="date" type="date" defaultValue={toDateInput(new Date())} required />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={`Quantity (${unit})`} htmlFor="purchase-qty" error={e.quantity}>
+        <Field label={f.quantity(unit)} htmlFor="purchase-qty" error={e.quantity}>
           <Input id="purchase-qty" name="quantity" type="number" step="0.01" min={0} required />
         </Field>
-        <Field label="Total cost (LKR)" htmlFor="purchase-cost" error={e.totalCost}>
+        <Field label={f.totalCost} htmlFor="purchase-cost" error={e.totalCost}>
           <Input id="purchase-cost" name="totalCost" type="number" step="0.01" min={0} required />
         </Field>
       </div>
-      <p className="text-xs text-gray-500">The cost is added to expenses under &quot;Fertilizer&quot;.</p>
-      <SubmitButton variant="secondary">Add stock</SubmitButton>
+      <p className="text-xs text-gray-500">{f.costNote}</p>
+      <SubmitButton variant="secondary">{f.addStock}</SubmitButton>
     </form>
   );
 }

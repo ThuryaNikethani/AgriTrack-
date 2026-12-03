@@ -8,13 +8,18 @@ import { DeleteButton } from "@/components/form-helpers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { getStockStatus, stockRowClass } from "@/lib/stock";
-import { enumLabel, formatDate, formatNumber } from "@/lib/utils";
+import { getT } from "@/i18n/server";
 import { deleteItem } from "./actions";
 import { ItemForm, MovementForm } from "./inventory-forms";
 
-export const metadata = { title: "Inventory" };
+export async function generateMetadata() {
+  return { title: (await getT()).inventory.shortTitle };
+}
 
 export default async function InventoryPage() {
+  const t = await getT();
+  const c = t.inventory;
+  const { date: formatDate, number: formatNumber } = t.fmt;
   const [items, fertilizers, movements] = await Promise.all([
     prisma.inventoryItem.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }),
     prisma.fertilizer.findMany({ orderBy: { name: "asc" } }),
@@ -29,29 +34,30 @@ export default async function InventoryPage() {
   return (
     <>
       <PageHeader
-        title="Inventory Management"
-        description="Seeds, supplies, equipment and fertilizer stock in one place."      />
+        title={c.title}
+        description={c.description}
+      />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Stock items" value={items.length + fertilizers.length} icon={Boxes} />
-        <StatCard label="Low stock" value={all.filter((s) => s === "LOW").length} icon={AlertTriangle} tone="amber" />
-        <StatCard label="Out of stock" value={all.filter((s) => s === "OUT").length} icon={PackageX} tone="red" />
+        <StatCard label={c.stats.items} value={items.length + fertilizers.length} icon={Boxes} />
+        <StatCard label={c.stats.low} value={all.filter((s) => s === "LOW").length} icon={AlertTriangle} tone="amber" />
+        <StatCard label={c.stats.out} value={all.filter((s) => s === "OUT").length} icon={PackageX} tone="red" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>Seeds, supplies &amp; equipment</CardTitle>
+              <CardTitle>{c.itemsTitle}</CardTitle>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>Item</TH>
-                  <TH>Category</TH>
-                  <TH className="text-right">Quantity</TH>
-                  <TH className="text-right">Reorder level</TH>
-                  <TH>Status</TH>
+                  <TH>{c.cols.item}</TH>
+                  <TH>{c.cols.category}</TH>
+                  <TH className="text-right">{c.cols.quantity}</TH>
+                  <TH className="text-right">{c.cols.reorderLevel}</TH>
+                  <TH>{c.cols.status}</TH>
                   <TH />
                 </tr>
               </THead>
@@ -60,7 +66,7 @@ export default async function InventoryPage() {
                 {items.map((i) => (
                   <TR key={i.id} className={stockRowClass(getStockStatus(i.quantity, i.reorderLevel))}>
                     <TD className="font-medium">{i.name}</TD>
-                    <TD>{enumLabel(i.category)}</TD>
+                    <TD>{t.common.inventoryCategory[i.category]}</TD>
                     <TD className="text-right">
                       {formatNumber(i.quantity)} {i.unit}
                     </TD>
@@ -71,7 +77,7 @@ export default async function InventoryPage() {
                       <StockBadge quantity={i.quantity} reorderLevel={i.reorderLevel} />
                     </TD>
                     <TD>
-                      <DeleteButton action={deleteItem} id={i.id} confirmText={`Delete ${i.name}?`} />
+                      <DeleteButton action={deleteItem} id={i.id} confirmText={c.deleteConfirm(i.name)} />
                     </TD>
                   </TR>
                 ))}
@@ -81,15 +87,15 @@ export default async function InventoryPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Fertilizers</CardTitle>
+              <CardTitle>{c.fertilizersTitle}</CardTitle>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>Fertilizer</TH>
-                  <TH className="text-right">In stock</TH>
-                  <TH className="text-right">Reorder level</TH>
-                  <TH>Status</TH>
+                  <TH>{c.cols.fertilizer}</TH>
+                  <TH className="text-right">{c.cols.inStock}</TH>
+                  <TH className="text-right">{c.cols.reorderLevel}</TH>
+                  <TH>{c.cols.status}</TH>
                 </tr>
               </THead>
               <TBody>
@@ -118,16 +124,16 @@ export default async function InventoryPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Recent stock movements</CardTitle>
+              <CardTitle>{c.movementsTitle}</CardTitle>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>Date</TH>
-                  <TH>Item</TH>
-                  <TH>Movement</TH>
-                  <TH className="text-right">Quantity</TH>
-                  <TH>Note</TH>
+                  <TH>{c.cols.date}</TH>
+                  <TH>{c.cols.item}</TH>
+                  <TH>{c.cols.movement}</TH>
+                  <TH className="text-right">{c.cols.quantity}</TH>
+                  <TH>{c.cols.note}</TH>
                 </tr>
               </THead>
               <TBody>
@@ -137,7 +143,7 @@ export default async function InventoryPage() {
                     <TD>{formatDate(m.date)}</TD>
                     <TD>{m.item.name}</TD>
                     <TD className={m.type === "IN" ? "text-green-700" : "text-red-600"}>
-                      {m.type === "IN" ? "Stock in" : "Stock out"}
+                      {t.common.movementType[m.type]}
                     </TD>
                     <TD className="text-right">
                       {formatNumber(m.quantity)} {m.item.unit}
@@ -153,7 +159,7 @@ export default async function InventoryPage() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Stock in / out</CardTitle>
+              <CardTitle>{c.movementTitle}</CardTitle>
             </CardHeader>
             <CardContent>
               <MovementForm items={items.map((i) => ({ id: i.id, label: `${i.name} (${i.unit})` }))} />
@@ -161,7 +167,7 @@ export default async function InventoryPage() {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Add item</CardTitle>
+              <CardTitle>{c.addTitle}</CardTitle>
             </CardHeader>
             <CardContent>
               <ItemForm />

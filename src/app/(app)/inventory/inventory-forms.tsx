@@ -5,6 +5,7 @@ import { createItem, recordMovement } from "./actions";
 import { Field, Input, Select } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
 import { toDateInput } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 
 export function ItemForm() {
   const [state, formAction] = useActionState(createItem, initialActionState);
@@ -13,35 +14,37 @@ export function ItemForm() {
     if (state.ok) ref.current?.reset();
   }, [state]);
   const e = state.errors ?? {};
+  const t = useT();
+  const f = t.inventory.form;
 
   return (
     <form ref={ref} action={formAction} className="grid gap-3">
       <FormMessage state={state} />
-      <Field label="Item name" htmlFor="item-name" error={e.name}>
-        <Input id="item-name" name="name" placeholder="e.g. Tomato seeds" required />
+      <Field label={f.name} htmlFor="item-name" error={e.name}>
+        <Input id="item-name" name="name" placeholder={f.namePlaceholder} required />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Category" htmlFor="item-category" error={e.category}>
+        <Field label={f.category} htmlFor="item-category" error={e.category}>
           <Select id="item-category" name="category" defaultValue="SEED">
-            <option value="SEED">Seeds</option>
-            <option value="SUPPLY">Supplies</option>
-            <option value="EQUIPMENT">Equipment</option>
+            <option value="SEED">{f.categories.SEED}</option>
+            <option value="SUPPLY">{f.categories.SUPPLY}</option>
+            <option value="EQUIPMENT">{f.categories.EQUIPMENT}</option>
           </Select>
         </Field>
-        <Field label="Unit" htmlFor="item-unit" error={e.unit}>
-          <Input id="item-unit" name="unit" placeholder="packets / pcs" required />
+        <Field label={f.unit} htmlFor="item-unit" error={e.unit}>
+          <Input id="item-unit" name="unit" placeholder={f.unitPlaceholder} required />
         </Field>
-        <Field label="Opening quantity" htmlFor="item-qty" error={e.quantity}>
+        <Field label={f.openingQty} htmlFor="item-qty" error={e.quantity}>
           <Input id="item-qty" name="quantity" type="number" step="0.01" min={0} defaultValue={0} />
         </Field>
-        <Field label="Reorder level" htmlFor="item-reorder" error={e.reorderLevel}>
+        <Field label={f.reorderLevel} htmlFor="item-reorder" error={e.reorderLevel}>
           <Input id="item-reorder" name="reorderLevel" type="number" step="0.01" min={0} defaultValue={0} />
         </Field>
       </div>
-      <Field label="Notes" htmlFor="item-notes" error={e.notes}>
+      <Field label={f.notes} htmlFor="item-notes" error={e.notes}>
         <Input id="item-notes" name="notes" />
       </Field>
-      <SubmitButton>Add item</SubmitButton>
+      <SubmitButton>{f.add}</SubmitButton>
     </form>
   );
 }
@@ -53,14 +56,16 @@ export function MovementForm({ items }: { items: { id: string; label: string }[]
     if (state.ok) ref.current?.reset();
   }, [state]);
   const e = state.errors ?? {};
+  const t = useT();
+  const f = t.inventory.form;
 
   return (
     <form ref={ref} action={formAction} className="grid gap-3">
       <FormMessage state={state} />
-      <Field label="Item" htmlFor="mv-item" error={e.itemId}>
+      <Field label={f.item} htmlFor="mv-item" error={e.itemId}>
         <Select id="mv-item" name="itemId" defaultValue="" required>
           <option value="" disabled>
-            Select an item
+            {f.selectItem}
           </option>
           {items.map((i) => (
             <option key={i.id} value={i.id}>
@@ -70,23 +75,23 @@ export function MovementForm({ items }: { items: { id: string; label: string }[]
         </Select>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Movement" htmlFor="mv-type" error={e.type}>
+        <Field label={f.movement} htmlFor="mv-type" error={e.type}>
           <Select id="mv-type" name="type" defaultValue="OUT">
-            <option value="OUT">Stock out (used)</option>
-            <option value="IN">Stock in (purchased)</option>
+            <option value="OUT">{f.out}</option>
+            <option value="IN">{f.in}</option>
           </Select>
         </Field>
-        <Field label="Quantity" htmlFor="mv-qty" error={e.quantity}>
+        <Field label={f.quantity} htmlFor="mv-qty" error={e.quantity}>
           <Input id="mv-qty" name="quantity" type="number" step="0.01" min={0} required />
         </Field>
       </div>
-      <Field label="Date" htmlFor="mv-date" error={e.date}>
+      <Field label={f.date} htmlFor="mv-date" error={e.date}>
         <Input id="mv-date" name="date" type="date" defaultValue={toDateInput(new Date())} required />
       </Field>
-      <Field label="Note" htmlFor="mv-note" error={e.note}>
+      <Field label={f.note} htmlFor="mv-note" error={e.note}>
         <Input id="mv-note" name="note" />
       </Field>
-      <SubmitButton variant="secondary">Update stock</SubmitButton>
+      <SubmitButton variant="secondary">{f.update}</SubmitButton>
     </form>
   );
 }

@@ -6,22 +6,25 @@ import { createHarvest, recordHarvest } from "./actions";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
 import { buttonVariants } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 
 type CropOption = { id: string; label: string };
 
 export function ScheduleHarvestForm({ crops, defaultCropId }: { crops: CropOption[]; defaultCropId?: string }) {
   const [state, formAction] = useActionState(createHarvest, initialActionState);
   const e = state.errors ?? {};
+  const t = useT();
+  const f = t.harvests.form;
 
   return (
     <form action={formAction} className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
         <FormMessage state={state} />
       </div>
-      <Field label="Crop" htmlFor="cropId" error={e.cropId} className="sm:col-span-2">
+      <Field label={f.crop} htmlFor="cropId" error={e.cropId} className="sm:col-span-2">
         <Select id="cropId" name="cropId" defaultValue={defaultCropId ?? ""} required>
           <option value="" disabled>
-            Select a crop
+            {f.selectCrop}
           </option>
           {crops.map((c) => (
             <option key={c.id} value={c.id}>
@@ -30,28 +33,28 @@ export function ScheduleHarvestForm({ crops, defaultCropId }: { crops: CropOptio
           ))}
         </Select>
       </Field>
-      <Field label="Scheduled harvest date" htmlFor="scheduledDate" error={e.scheduledDate}>
+      <Field label={f.scheduledDate} htmlFor="scheduledDate" error={e.scheduledDate}>
         <Input id="scheduledDate" name="scheduledDate" type="date" required />
       </Field>
-      <Field label="Expected quantity (kg)" htmlFor="expectedQuantityKg" error={e.expectedQuantityKg}>
+      <Field label={f.expectedQty} htmlFor="expectedQuantityKg" error={e.expectedQuantityKg}>
         <Input id="expectedQuantityKg" name="expectedQuantityKg" type="number" step="0.01" min={0} required />
       </Field>
       <p className="text-sm text-gray-500 sm:col-span-2">
-        Already harvested? Fill in the actual date and quantity below. Otherwise leave them empty.
+        {f.alreadyHarvested}
       </p>
-      <Field label="Actual harvest date" htmlFor="actualDate" error={e.actualDate}>
+      <Field label={f.actualDate} htmlFor="actualDate" error={e.actualDate}>
         <Input id="actualDate" name="actualDate" type="date" />
       </Field>
-      <Field label="Actual quantity (kg)" htmlFor="actualQuantityKg" error={e.actualQuantityKg}>
+      <Field label={f.actualQty} htmlFor="actualQuantityKg" error={e.actualQuantityKg}>
         <Input id="actualQuantityKg" name="actualQuantityKg" type="number" step="0.01" min={0} />
       </Field>
-      <Field label="Notes" htmlFor="notes" error={e.notes} className="sm:col-span-2">
+      <Field label={f.notes} htmlFor="notes" error={e.notes} className="sm:col-span-2">
         <Textarea id="notes" name="notes" />
       </Field>
       <div className="flex gap-2 sm:col-span-2">
-        <SubmitButton>Save harvest</SubmitButton>
+        <SubmitButton>{f.save}</SubmitButton>
         <Link href="/harvests" className={buttonVariants({ variant: "outline" })}>
-          Cancel
+          {t.common.actions.cancel}
         </Link>
       </div>
     </form>
@@ -71,6 +74,8 @@ export function RecordHarvestForm({
 }) {
   const [state, formAction] = useActionState(recordHarvest, initialActionState);
   const e = state.errors ?? {};
+  const t = useT();
+  const f = t.harvests.form;
 
   return (
     <form action={formAction} className="grid gap-4 sm:grid-cols-2">
@@ -78,10 +83,10 @@ export function RecordHarvestForm({
       <div className="sm:col-span-2">
         <FormMessage state={state} />
       </div>
-      <Field label="Harvested on" htmlFor="actualDate" error={e.actualDate}>
+      <Field label={f.harvestedOn} htmlFor="actualDate" error={e.actualDate}>
         <Input id="actualDate" name="actualDate" type="date" defaultValue={defaultDate} required />
       </Field>
-      <Field label="Quantity harvested (kg)" htmlFor="actualQuantityKg" error={e.actualQuantityKg}>
+      <Field label={f.quantityHarvested} htmlFor="actualQuantityKg" error={e.actualQuantityKg}>
         <Input
           id="actualQuantityKg"
           name="actualQuantityKg"
@@ -92,13 +97,13 @@ export function RecordHarvestForm({
           required
         />
       </Field>
-      <Field label="Notes" htmlFor="notes" error={e.notes} className="sm:col-span-2">
+      <Field label={f.notes} htmlFor="notes" error={e.notes} className="sm:col-span-2">
         <Textarea id="notes" name="notes" defaultValue={defaultNotes} />
       </Field>
       <div className="flex gap-2 sm:col-span-2">
-        <SubmitButton>Record harvest</SubmitButton>
+        <SubmitButton>{f.record}</SubmitButton>
         <Link href="/harvests" className={buttonVariants({ variant: "outline" })}>
-          Cancel
+          {t.common.actions.cancel}
         </Link>
       </div>
     </form>

@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/session";
 import { refreshAlerts } from "@/lib/notifications";
 import { parseForm, zDate, zNonNegative, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
+import { getT } from "@/i18n/server";
 
 function revalidateFertilizerPages(id?: string) {
   revalidatePath("/fertilizers");
@@ -45,7 +46,7 @@ export async function updateFertilizer(_prev: ActionState, formData: FormData): 
 
   await prisma.fertilizer.update({ where: { id }, data: parsed.data });
   revalidateFertilizerPages(id);
-  return { ok: true, message: "Fertilizer details updated." };
+  return { ok: true, message: (await getT()).fertilizers.messages.updated };
 }
 
 export async function deleteFertilizer(formData: FormData) {
@@ -72,13 +73,14 @@ export async function recordUsage(_prev: ActionState, formData: FormData): Promi
   if (!parsed.success) return parsed.state;
   const data = parsed.data;
 
+  const t = await getT();
   const fertilizer = await prisma.fertilizer.findUnique({ where: { id: data.fertilizerId } });
-  if (!fertilizer) return { ok: false, message: "Fertilizer not found." };
+  if (!fertilizer) return { ok: false, message: t.fertilizers.messages.notFound };
   if (data.quantity > fertilizer.currentStock) {
     return {
       ok: false,
-      message: `Only ${fertilizer.currentStock} ${fertilizer.unit} in stock.`,
-      errors: { quantity: ["Not enough stock"] },
+      message: t.fertilizers.messages.onlyInStock(t.fmt.number(fertilizer.currentStock), fertilizer.unit),
+      errors: { quantity: [t.fertilizers.messages.notEnough] },
     };
   }
 
@@ -92,7 +94,7 @@ export async function recordUsage(_prev: ActionState, formData: FormData): Promi
 
   await refreshAlerts(); // push a low-stock alert right away if needed
   revalidateFertilizerPages(data.fertilizerId);
-  return { ok: true, message: "Usage recorded and stock updated." };
+  return { ok: true, message: t.fertilizers.messages.usageRecorded };
 }
 
 export async function deleteUsage(formData: FormData) {
@@ -127,8 +129,9 @@ export async function recordPurchase(_prev: ActionState, formData: FormData): Pr
   if (!parsed.success) return parsed.state;
   const data = parsed.data;
 
+  const t = await getT();
   const fertilizer = await prisma.fertilizer.findUnique({ where: { id: data.fertilizerId } });
-  if (!fertilizer) return { ok: false, message: "Fertilizer not found." };
+  if (!fertilizer) return { ok: false, message: t.fertilizers.messages.notFound };
 
   await prisma.$transaction(async (tx) => {
     const expense = await tx.expense.create({
@@ -150,7 +153,7 @@ export async function recordPurchase(_prev: ActionState, formData: FormData): Pr
 
   revalidateFertilizerPages(data.fertilizerId);
   revalidatePath("/expenses");
-  return { ok: true, message: "Stock added and expense recorded." };
+  return { ok: true, message: t.fertilizers.messages.stockAdded };
 }
 
 export async function deletePurchase(formData: FormData) {

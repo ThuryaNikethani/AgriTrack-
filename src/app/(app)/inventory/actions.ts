@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/session";
 import { refreshAlerts } from "@/lib/notifications";
 import { parseForm, zDate, zNonNegative, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
+import { getT } from "@/i18n/server";
 
 function revalidateInventory() {
   revalidatePath("/inventory");
@@ -29,7 +30,7 @@ export async function createItem(_prev: ActionState, formData: FormData): Promis
 
   await prisma.inventoryItem.create({ data: parsed.data });
   revalidateInventory();
-  return { ok: true, message: `${parsed.data.name} added to inventory.` };
+  return { ok: true, message: (await getT()).inventory.messages.added(parsed.data.name) };
 }
 
 export async function deleteItem(formData: FormData) {
@@ -54,13 +55,14 @@ export async function recordMovement(_prev: ActionState, formData: FormData): Pr
   if (!parsed.success) return parsed.state;
   const data = parsed.data;
 
+  const t = await getT();
   const item = await prisma.inventoryItem.findUnique({ where: { id: data.itemId } });
-  if (!item) return { ok: false, message: "Item not found." };
+  if (!item) return { ok: false, message: t.inventory.messages.notFound };
   if (data.type === "OUT" && data.quantity > item.quantity) {
     return {
       ok: false,
-      message: `Only ${item.quantity} ${item.unit} of ${item.name} in stock.`,
-      errors: { quantity: ["Not enough stock"] },
+      message: t.inventory.messages.onlyInStock(t.fmt.number(item.quantity), item.unit, item.name),
+      errors: { quantity: [t.inventory.messages.notEnough] },
     };
   }
 
@@ -74,5 +76,5 @@ export async function recordMovement(_prev: ActionState, formData: FormData): Pr
 
   await refreshAlerts(); // push a low-stock alert right away if needed
   revalidateInventory();
-  return { ok: true, message: "Stock updated." };
+  return { ok: true, message: t.inventory.messages.updated };
 }

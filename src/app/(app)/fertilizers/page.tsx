@@ -8,12 +8,17 @@ import { StockBadge } from "@/components/stock-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { getStockStatus, stockRowClass } from "@/lib/stock";
-import { enumLabel, formatDate, formatNumber } from "@/lib/utils";
+import { getT } from "@/i18n/server";
 import { FertilizerForm } from "./fertilizer-forms";
 
-export const metadata = { title: "Fertilizers" };
+export async function generateMetadata() {
+  return { title: (await getT()).fertilizers.shortTitle };
+}
 
 export default async function FertilizersPage() {
+  const t = await getT();
+  const c = t.fertilizers;
+  const { date: formatDate, number: formatNumber } = t.fmt;
   const [fertilizers, recentUsage] = await Promise.all([
     prisma.fertilizer.findMany({ orderBy: { name: "asc" } }),
     prisma.fertilizerUsage.findMany({
@@ -29,34 +34,35 @@ export default async function FertilizersPage() {
   return (
     <>
       <PageHeader
-        title="Fertilizer Management"
-        description="Fertilizer types, usage per crop and remaining stock."      />
+        title={c.title}
+        description={c.description}
+      />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Fertilizer types" value={fertilizers.length} icon={FlaskConical} />
-        <StatCard label="Low stock" value={low.length} icon={AlertTriangle} tone="amber" hint="At or below reorder level" />
-        <StatCard label="Out of stock" value={out.length} icon={PackageX} tone="red" />
+        <StatCard label={c.stats.types} value={fertilizers.length} icon={FlaskConical} />
+        <StatCard label={c.stats.low} value={low.length} icon={AlertTriangle} tone="amber" hint={c.stats.lowHint} />
+        <StatCard label={c.stats.out} value={out.length} icon={PackageX} tone="red" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>Stock levels</CardTitle>
+              <CardTitle>{c.stockTitle}</CardTitle>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>Fertilizer</TH>
-                  <TH>Type</TH>
-                  <TH className="text-right">In stock</TH>
-                  <TH className="text-right">Reorder level</TH>
-                  <TH>Status</TH>
-                  <TH>Supplier</TH>
+                  <TH>{c.cols.fertilizer}</TH>
+                  <TH>{c.cols.type}</TH>
+                  <TH className="text-right">{c.cols.inStock}</TH>
+                  <TH className="text-right">{c.cols.reorderLevel}</TH>
+                  <TH>{c.cols.status}</TH>
+                  <TH>{c.cols.supplier}</TH>
                 </tr>
               </THead>
               <TBody>
-                {fertilizers.length === 0 && <EmptyRow colSpan={6} message="No fertilizers added yet." />}
+                {fertilizers.length === 0 && <EmptyRow colSpan={6} message={c.empty} />}
                 {fertilizers.map((f) => (
                   <TR key={f.id} className={stockRowClass(getStockStatus(f.currentStock, f.reorderLevel))}>
                     <TD>
@@ -64,7 +70,7 @@ export default async function FertilizersPage() {
                         {f.name}
                       </Link>
                     </TD>
-                    <TD>{enumLabel(f.type)}</TD>
+                    <TD>{t.common.fertilizerType[f.type]}</TD>
                     <TD className="text-right">
                       {formatNumber(f.currentStock)} {f.unit}
                     </TD>
@@ -83,15 +89,15 @@ export default async function FertilizersPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Recent usage</CardTitle>
+              <CardTitle>{c.recentUsage}</CardTitle>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>Date</TH>
-                  <TH>Fertilizer</TH>
-                  <TH>Crop</TH>
-                  <TH className="text-right">Quantity</TH>
+                  <TH>{c.cols.date}</TH>
+                  <TH>{c.cols.fertilizer}</TH>
+                  <TH>{c.cols.crop}</TH>
+                  <TH className="text-right">{c.cols.quantity}</TH>
                 </tr>
               </THead>
               <TBody>
@@ -115,7 +121,7 @@ export default async function FertilizersPage() {
 
         <Card className="h-fit">
           <CardHeader>
-            <CardTitle>Add fertilizer</CardTitle>
+            <CardTitle>{c.addTitle}</CardTitle>
           </CardHeader>
           <CardContent>
             <FertilizerForm />

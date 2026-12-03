@@ -7,12 +7,20 @@ import { DeleteButton } from "@/components/form-helpers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { cropLabel } from "@/lib/crops";
-import { enumLabel, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
+import { getT } from "@/i18n/server";
 import { deleteFertilizer, deletePurchase, deleteUsage } from "../actions";
 import { FertilizerForm, PurchaseForm, UsageForm } from "../fertilizer-forms";
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const f = await prisma.fertilizer.findUnique({ where: { id: (await params).id }, select: { name: true } });
+  return { title: f?.name ?? (await getT()).fertilizers.shortTitle };
+}
+
 export default async function FertilizerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const t = await getT();
+  const c = t.fertilizers;
+  const { currency: formatCurrency, date: formatDate, number: formatNumber } = t.fmt;
   const [fertilizer, crops] = await Promise.all([
     prisma.fertilizer.findUnique({
       where: { id },
@@ -37,14 +45,14 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
     <>
       <PageHeader
         title={fertilizer.name}
-        description={`${enumLabel(fertilizer.type)} fertilizer - total used ${formatNumber(totalUsed)} ${fertilizer.unit}`}
+        description={c.detail.summary(t.common.fertilizerType[fertilizer.type], formatNumber(totalUsed), fertilizer.unit)}
         actions={
           <>
             <span className="rounded-lg bg-white">
               <DeleteButton
                 action={deleteFertilizer}
                 id={fertilizer.id}
-                confirmText="Delete this fertilizer and all its usage records?"
+                confirmText={c.detail.deleteConfirm}
               />
             </span>
           </>
@@ -53,13 +61,13 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
 
       <div className="mb-6 flex flex-wrap items-center gap-4 rounded-lg border border-gray-200 bg-white p-4">
         <div>
-          <p className="text-xs uppercase text-gray-500">Current stock</p>
+          <p className="text-xs uppercase text-gray-500">{c.detail.currentStock}</p>
           <p className="text-2xl font-bold">
             {formatNumber(fertilizer.currentStock)} {fertilizer.unit}
           </p>
         </div>
         <div>
-          <p className="text-xs uppercase text-gray-500">Reorder level</p>
+          <p className="text-xs uppercase text-gray-500">{c.detail.reorderLevel}</p>
           <p className="text-lg font-semibold">
             {formatNumber(fertilizer.reorderLevel)} {fertilizer.unit}
           </p>
@@ -71,15 +79,15 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
         <div className="space-y-6 xl:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>Usage history</CardTitle>
+              <CardTitle>{c.detail.usageHistory}</CardTitle>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>Date</TH>
-                  <TH>Crop</TH>
-                  <TH className="text-right">Quantity</TH>
-                  <TH>Notes</TH>
+                  <TH>{c.cols.date}</TH>
+                  <TH>{c.cols.crop}</TH>
+                  <TH className="text-right">{c.cols.quantity}</TH>
+                  <TH>{c.cols.notes}</TH>
                   <TH />
                 </tr>
               </THead>
@@ -90,7 +98,7 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
                     <TD>{formatDate(u.date)}</TD>
                     <TD>
                       <Link href={`/crops/${u.crop.id}`} className="text-green-700 hover:underline">
-                        {cropLabel(u.crop)}
+                        {cropLabel(u.crop, t.locale)}
                       </Link>
                     </TD>
                     <TD className="text-right">
@@ -98,7 +106,7 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
                     </TD>
                     <TD className="max-w-xs truncate">{u.notes ?? "-"}</TD>
                     <TD>
-                      <DeleteButton action={deleteUsage} id={u.id} confirmText="Delete this usage? Stock will be restored." />
+                      <DeleteButton action={deleteUsage} id={u.id} confirmText={c.detail.deleteUsage} />
                     </TD>
                   </TR>
                 ))}
@@ -108,14 +116,14 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
 
           <Card>
             <CardHeader>
-              <CardTitle>Purchases</CardTitle>
+              <CardTitle>{c.detail.purchases}</CardTitle>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>Date</TH>
-                  <TH className="text-right">Quantity</TH>
-                  <TH className="text-right">Cost</TH>
+                  <TH>{c.cols.date}</TH>
+                  <TH className="text-right">{c.cols.quantity}</TH>
+                  <TH className="text-right">{c.cols.cost}</TH>
                   <TH />
                 </tr>
               </THead>
@@ -132,7 +140,7 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
                       <DeleteButton
                         action={deletePurchase}
                         id={p.id}
-                        confirmText="Delete this purchase? Stock and the linked expense will be removed."
+                        confirmText={c.detail.deletePurchase}
                       />
                     </TD>
                   </TR>
@@ -143,7 +151,7 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
 
           <Card>
             <CardHeader>
-              <CardTitle>Details</CardTitle>
+              <CardTitle>{c.detail.details}</CardTitle>
             </CardHeader>
             <CardContent>
               <FertilizerForm fertilizer={fertilizerFields} />
@@ -154,19 +162,19 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Record usage</CardTitle>
+              <CardTitle>{c.detail.recordUsage}</CardTitle>
             </CardHeader>
             <CardContent>
               <UsageForm
                 fertilizerId={fertilizer.id}
                 unit={fertilizer.unit}
-                crops={crops.map((c) => ({ id: c.id, label: cropLabel(c) }))}
+                crops={crops.map((c) => ({ id: c.id, label: cropLabel(c, t.locale) }))}
               />
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Restock</CardTitle>
+              <CardTitle>{c.detail.restock}</CardTitle>
             </CardHeader>
             <CardContent>
               <PurchaseForm fertilizerId={fertilizer.id} unit={fertilizer.unit} />

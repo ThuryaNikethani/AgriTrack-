@@ -10,24 +10,24 @@ import { buttonVariants } from "@/components/ui/button";
 import { DeleteButton } from "@/components/form-helpers";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { HarvestLegend, HarvestQuantityBadge, HarvestTimingBadge } from "@/components/harvest-badges";
-import { getQuantity, getTiming, harvestRowClass, isCompleted, needsAttention } from "@/lib/harvest";
-import { cn, formatDate, formatKg } from "@/lib/utils";
+import { HARVEST_RULES, getQuantity, getTiming, harvestRowClass, isCompleted, needsAttention } from "@/lib/harvest";
+import { cn } from "@/lib/utils";
+import { getT } from "@/i18n/server";
 import { deleteHarvest } from "./actions";
 
-export const metadata = { title: "Harvests" };
+export async function generateMetadata() {
+  return { title: (await getT()).harvests.shortTitle };
+}
 
-const FILTERS = {
-  all: "All",
-  pending: "Pending",
-  overdue: "Overdue",
-  completed: "Completed",
-  issues: "Needs attention",
-} as const;
-type Filter = keyof typeof FILTERS;
+const FILTERS = ["all", "pending", "overdue", "completed", "issues"] as const;
+type Filter = (typeof FILTERS)[number];
 
 export default async function HarvestsPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
   const { filter: rawFilter } = await searchParams;
-  const filter: Filter = rawFilter && rawFilter in FILTERS ? (rawFilter as Filter) : "all";
+  const filter: Filter = (FILTERS as readonly string[]).includes(rawFilter ?? "") ? (rawFilter as Filter) : "all";
+  const t = await getT();
+  const c = t.harvests;
+  const { date: formatDate, kg: formatKg } = t.fmt;
 
   const harvests = await prisma.harvest.findMany({
     orderBy: [{ scheduledDate: "desc" }],
@@ -55,33 +55,33 @@ export default async function HarvestsPage({ searchParams }: { searchParams: Pro
   };
   const visible = harvests.filter((h) => matches(h, filter));
   const counts = Object.fromEntries(
-    (Object.keys(FILTERS) as Filter[]).map((f) => [f, harvests.filter((h) => matches(h, f)).length]),
+    FILTERS.map((f) => [f, harvests.filter((h) => matches(h, f)).length]),
   ) as Record<Filter, number>;
 
   return (
     <>
       <PageHeader
-        title="Harvest Management"
-        description="Scheduled vs actual harvests. Late, overdue and below-target harvests are highlighted."
+        title={c.title}
+        description={c.description}
         actions={
           <Link href="/harvests/new" className={buttonVariants({ variant: "gold" })}>
-            <Plus /> Schedule harvest
+            <Plus /> {c.schedule}
           </Link>
         }
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Overdue harvests" value={overdue.length} icon={AlertTriangle} tone="red" hint="Not harvested on schedule" />
-        <StatCard label="Due in 3 days" value={dueSoon.length} icon={CalendarClock} tone="amber" />
-        <StatCard label="Harvested late" value={late.length} icon={ClipboardCheck} tone="red" />
-        <StatCard label="Below target" value={below.length} icon={TrendingDown} tone="red" hint="Less than expected quantity" />
+        <StatCard label={c.stats.overdue} value={overdue.length} icon={AlertTriangle} tone="red" hint={c.stats.overdueHint} />
+        <StatCard label={c.stats.dueSoon(HARVEST_RULES.dueSoonDays)} value={dueSoon.length} icon={CalendarClock} tone="amber" />
+        <StatCard label={c.stats.late} value={late.length} icon={ClipboardCheck} tone="red" />
+        <StatCard label={c.stats.below} value={below.length} icon={TrendingDown} tone="red" hint={c.stats.belowHint} />
       </div>
 
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <FilterTabs
-          tabs={(Object.keys(FILTERS) as Filter[]).map((f) => ({
+          tabs={FILTERS.map((f) => ({
             href: f === "all" ? "/harvests" : `/harvests?filter=${f}`,
-            label: FILTERS[f],
+            label: c.filters[f],
             active: filter === f,
             count: counts[f],
           }))}
@@ -93,18 +93,18 @@ export default async function HarvestsPage({ searchParams }: { searchParams: Pro
         <Table>
           <THead>
             <tr>
-              <TH>Crop</TH>
-              <TH>Scheduled</TH>
-              <TH>Expected</TH>
-              <TH>Harvested on</TH>
-              <TH>Actual</TH>
-              <TH>Timing</TH>
-              <TH>Quantity</TH>
-              <TH className="text-right">Actions</TH>
+              <TH>{c.cols.crop}</TH>
+              <TH>{c.cols.scheduled}</TH>
+              <TH>{c.cols.expected}</TH>
+              <TH>{c.cols.harvestedOn}</TH>
+              <TH>{c.cols.actual}</TH>
+              <TH>{c.cols.timing}</TH>
+              <TH>{c.cols.quantity}</TH>
+              <TH className="text-right">{c.cols.actions}</TH>
             </tr>
           </THead>
           <TBody>
-            {visible.length === 0 && <EmptyRow colSpan={8} message="No harvests match this filter." />}
+            {visible.length === 0 && <EmptyRow colSpan={8} message={c.empty} />}
             {visible.map((h) => (
               <TR key={h.id} className={cn(harvestRowClass(h))}>
                 <TD>
@@ -126,9 +126,9 @@ export default async function HarvestsPage({ searchParams }: { searchParams: Pro
                       href={`/harvests/${h.id}/record`}
                       className={buttonVariants({ variant: isCompleted(h) ? "ghost" : "secondary", size: "sm" })}
                     >
-                      {isCompleted(h) ? "Edit" : "Record"}
+                      {isCompleted(h) ? t.common.actions.edit : t.common.actions.record}
                     </Link>
-                    <DeleteButton action={deleteHarvest} id={h.id} confirmText="Delete this harvest record?" />
+                    <DeleteButton action={deleteHarvest} id={h.id} confirmText={c.deleteConfirm} />
                   </div>
                 </TD>
               </TR>
