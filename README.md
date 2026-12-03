@@ -93,11 +93,11 @@ AgriTrack was developed by the **Research & Development Unit of Athukorala Group
 ## 🖼️ Image Credits
 
 - Crop photos come from the Kurunduwatta Plant Identification cards, except:
-- `public/crops/spring-onion.jpg`: "A Spring onions on the poly boxes" by Peachyeung316, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_Spring_onions_on_the_poly_boxes.jpg). Resized.
+
 
 ## 👤 Author
 
-**Thurya Nikethani (Thinu)**
+**[Thurya Nikethani (Thinu)](https://github.com/ThuryaNikethani)**
 
 Developed at the Research & Development Unit of Athukorala Group (Pvt) Ltd 🌱
 
