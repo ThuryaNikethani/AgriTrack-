@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { format } from "date-fns";
+import { colomboParts, formatters } from "@/i18n/format";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -33,15 +33,16 @@ export function formatKg(value: unknown): string {
   return `${formatNumber(value)} kg`;
 }
 
+/** 03 Dec 2026, in Sri Lanka time. */
 export function formatDate(value: Date | string | null | undefined): string {
-  if (!value) return "-";
-  return format(new Date(value), "dd MMM yyyy");
+  return formatters("en").date(value);
 }
 
-/** Value for <input type="date" /> */
+/** Value for <input type="date" />: the calendar day in Sri Lanka, whatever the server's time zone is. */
 export function toDateInput(value: Date | string | null | undefined): string {
   if (!value) return "";
-  return format(new Date(value), "yyyy-MM-dd");
+  const p = colomboParts(value);
+  return `${p.year}-${String(p.month + 1).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
 }
 
 export function startOfToday(): Date {

@@ -112,10 +112,17 @@ export function resolveReportParams(params: ReportParams) {
   return { type, range, cropId, batchId, customer, category };
 }
 
+/**
+ * The chosen calendar day ("2026-12-31") as a date at noon Sri Lanka time, so
+ * it shows as that same day whatever the server's time zone is.
+ */
+const day = (input: string) => new Date(`${input}T12:00:00+05:30`);
+
 function subtitle(range: DateRange, locale: Locale, filters: string[] = []) {
   const t = dictionaries[locale];
   const sameDay = range.fromInput === range.toInput;
-  const dates = sameDay ? t.fmt.date(range.from) : `${t.fmt.date(range.from)} - ${t.fmt.date(range.to)}`;
+  const from = t.fmt.date(day(range.fromInput));
+  const dates = sameDay ? from : `${from} - ${t.fmt.date(day(range.toInput))}`;
   const preset = matchPreset(range.fromInput, range.toInput);
   const period = preset ? `${t.reports.presets[preset.key as keyof typeof t.reports.presets]} (${dates})` : dates;
   return [period, ...filters].join(" | ");
@@ -124,7 +131,8 @@ function subtitle(range: DateRange, locale: Locale, filters: string[] = []) {
 /** Letterhead period: "November 2026", "2026", "23 November 2026" or a date range. */
 function periodLabel(range: DateRange, locale: Locale): string {
   const fmt = dictionaries[locale].fmt;
-  const { from, to } = range;
+  const from = day(range.fromInput);
+  const to = day(range.toInput);
   const sameDay = range.fromInput === range.toInput;
   if (sameDay) return fmt.date(from);
   const fullMonth =
