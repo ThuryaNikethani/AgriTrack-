@@ -24,7 +24,7 @@ AgriTrack keeps crops, batches, harvests, fertilizer, inventory, sales, expenses
 - **Sales, Customers & Payments** – Each sale records the customer, how much they took and from which harvest. Payments can be made in parts (cash, bank transfer, cheque), and each customer shows what they bought, paid and still owe
 - **Expenses** – Costs by category and crop
 - **Financial Analytics** – Daily, monthly and annual profit or loss, revenue by customer, and profit per crop
-- **Reports** – 14 reports, including a Batch Summary, with quick periods (Today … Last year) and filters by batch and crop. Print them on the company letterhead or download as **PDF** or **Excel**
+- **Reports** – 16 reports, including Batch Summary, Customer Balances and Payments Received, with quick periods (Today … Last year) and filters by batch and crop. Print them on the company letterhead or download as **PDF** or **Excel**
 - **Notifications** – In-app alerts, **phone push notifications** (also on a locked phone) and optional email
 - **Installable App** – Can be added to the home screen on Android and iPhone
 - **Secure Access** – Admin and staff roles, change password, and password reset without email: a code sent to the phone, a one-time code from the admin, or printed recovery codes
