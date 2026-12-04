@@ -46,13 +46,13 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label={c.stats.items} value={items.length + fertilizers.length} icon={Boxes} href="/inventory" active={!stock} />
+        <StatCard label={c.stats.items} value={items.length + fertilizers.length} icon={Boxes} href="/inventory#stock-list" active={!stock} />
         <StatCard
           label={c.stats.low}
           value={all.filter((s) => s === "LOW").length}
           icon={AlertTriangle}
           tone="amber"
-          href="/inventory?stock=low"
+          href="/inventory?stock=low#stock-list"
           active={stock === "low"}
         />
         <StatCard
@@ -60,14 +60,14 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           value={all.filter((s) => s === "OUT").length}
           icon={PackageX}
           tone="red"
-          href="/inventory?stock=out"
+          href="/inventory?stock=out#stock-list"
           active={stock === "out"}
         />
       </div>
-      {stock && <ActiveFilter label={t.filter.stock[stock]} clearHref="/inventory" />}
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
+        <div id="stock-list" className="scroll-mt-24 space-y-6 xl:col-span-2">
+          {stock && <ActiveFilter label={t.filter.stock[stock]} clearHref="/inventory#stock-list" />}
           <Card>
             <CardHeader>
               <CardTitle>{c.itemsTitle}</CardTitle>

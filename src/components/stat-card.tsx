@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { CardLink } from "@/components/card-link";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -62,9 +62,9 @@ export function StatCard({
     </>
   );
   return href ? (
-    <Link href={href} className={className} aria-current={active ? "page" : undefined}>
+    <CardLink href={href} className={className} aria-current={active ? "page" : undefined}>
       {body}
-    </Link>
+    </CardLink>
   ) : (
     <div className={className}>{body}</div>
   );

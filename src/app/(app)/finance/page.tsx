@@ -73,13 +73,13 @@ export default async function FinancePage({
       <DateRangeFilter from={range.fromInput} to={range.toInput} hidden={{ view }} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={c.stats.revenue} value={formatCurrency(summary.totalRevenue)} icon={TrendingUp} href={`/sales?${rangeQuery}`} />
+        <StatCard label={c.stats.revenue} value={formatCurrency(summary.totalRevenue)} icon={TrendingUp} href={`/sales?${rangeQuery}#sales-list`} />
         <StatCard
           label={c.stats.expenses}
           value={formatCurrency(summary.totalExpenses)}
           icon={TrendingDown}
           tone="red"
-          href={`/expenses?${rangeQuery}`}
+          href={`/expenses?${rangeQuery}#expense-list`}
         />
         <StatCard
           label={summary.netProfit >= 0 ? c.stats.netProfit : c.stats.netLoss}
@@ -102,7 +102,7 @@ export default async function FinancePage({
           hint={c.stats.toCollectHint}
           icon={WalletCards}
           tone={outstanding > 0 ? "red" : "gray"}
-          href="/customers"
+          href="/customers#customer-list"
         />
       </div>
 

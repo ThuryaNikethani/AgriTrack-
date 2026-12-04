@@ -116,7 +116,7 @@ export default async function DashboardPage() {
           icon={AlertTriangle}
           tone={overdue.length ? "red" : "gray"}
           hint={d.stats.dueNext(dueSoon.length, HARVEST_RULES.dueSoonDays)}
-          href="/harvests?filter=overdue"
+          href="/harvests?filter=overdue#harvest-list"
         />
         <StatCard
           label={d.stats.belowTarget}
@@ -124,7 +124,7 @@ export default async function DashboardPage() {
           icon={TrendingDown}
           tone={belowTarget.length ? "red" : "gray"}
           hint={d.stats.inLast5}
-          href="/harvests?filter=issues"
+          href="/harvests?filter=issues#harvest-list"
         />
         <StatCard
           label={d.stats.stockToReorder}
@@ -132,7 +132,7 @@ export default async function DashboardPage() {
           icon={PackageX}
           tone={lowStock.length ? "amber" : "gray"}
           hint={d.stats.fertilizerSupplies}
-          href="/inventory?stock=reorder"
+          href="/inventory?stock=reorder#stock-list"
         />
         <StatCard
           label={d.stats.revenueMonth}
@@ -140,14 +140,14 @@ export default async function DashboardPage() {
           hint={d.stats.receivedMonth(formatCurrency(receivedMonth))}
           icon={TrendingUp}
           tone="gold"
-          href={`/sales?${monthQuery}`}
+          href={`/sales?${monthQuery}#sales-list`}
         />
         <StatCard
           label={d.stats.expensesMonth}
           value={formatCurrency(month.totalExpenses)}
           icon={TrendingDown}
           tone="red"
-          href={`/expenses?${monthQuery}`}
+          href={`/expenses?${monthQuery}#expense-list`}
         />
         <StatCard
           label={month.netProfit >= 0 ? d.stats.profitMonth : d.stats.lossMonth}
@@ -162,7 +162,7 @@ export default async function DashboardPage() {
           icon={WalletCards}
           tone={toCollect > 0 ? "red" : "gray"}
           hint={d.stats.toCollectHint(owed.length)}
-          href="/customers"
+          href="/customers#customer-list"
         />
       </div>
 

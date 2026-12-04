@@ -44,22 +44,22 @@ export default async function FertilizersPage({ searchParams }: { searchParams: 
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label={c.stats.types} value={fertilizers.length} icon={FlaskConical} href="/fertilizers" active={!stock} />
+        <StatCard label={c.stats.types} value={fertilizers.length} icon={FlaskConical} href="/fertilizers#fertilizer-list" active={!stock} />
         <StatCard
           label={c.stats.low}
           value={low.length}
           icon={AlertTriangle}
           tone="amber"
           hint={c.stats.lowHint}
-          href="/fertilizers?stock=low"
+          href="/fertilizers?stock=low#fertilizer-list"
           active={stock === "low"}
         />
-        <StatCard label={c.stats.out} value={out.length} icon={PackageX} tone="red" href="/fertilizers?stock=out" active={stock === "out"} />
+        <StatCard label={c.stats.out} value={out.length} icon={PackageX} tone="red" href="/fertilizers?stock=out#fertilizer-list" active={stock === "out"} />
       </div>
-      {stock && <ActiveFilter label={t.filter.stock[stock]} clearHref="/fertilizers" />}
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
+        <div id="fertilizer-list" className="scroll-mt-24 space-y-6 xl:col-span-2">
+          {stock && <ActiveFilter label={t.filter.stock[stock]} clearHref="/fertilizers#fertilizer-list" />}
           <Card>
             <CardHeader>
               <CardTitle>{c.stockTitle}</CardTitle>

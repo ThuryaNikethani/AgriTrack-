@@ -81,7 +81,7 @@ export default async function HarvestsPage({ searchParams }: { searchParams: Pro
           icon={AlertTriangle}
           tone="red"
           hint={c.stats.overdueHint}
-          href="/harvests?filter=overdue"
+          href="/harvests?filter=overdue#harvest-list"
           active={filter === "overdue"}
         />
         <StatCard
@@ -89,20 +89,20 @@ export default async function HarvestsPage({ searchParams }: { searchParams: Pro
           value={dueSoon.length}
           icon={CalendarClock}
           tone="amber"
-          href="/harvests?filter=pending"
+          href="/harvests?filter=pending#harvest-list"
         />
-        <StatCard label={c.stats.late} value={late.length} icon={ClipboardCheck} tone="red" href="/harvests?filter=issues" />
+        <StatCard label={c.stats.late} value={late.length} icon={ClipboardCheck} tone="red" href="/harvests?filter=issues#harvest-list" />
         <StatCard
           label={c.stats.below}
           value={below.length}
           icon={TrendingDown}
           tone="red"
           hint={c.stats.belowHint}
-          href="/harvests?filter=issues"
+          href="/harvests?filter=issues#harvest-list"
         />
       </div>
 
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div id="harvest-list" className="mb-6 flex scroll-mt-24 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <FilterTabs
           tabs={FILTERS.map((f) => ({
             href: f === "all" ? "/harvests" : `/harvests?filter=${f}`,

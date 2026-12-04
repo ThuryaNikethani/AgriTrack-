@@ -30,7 +30,7 @@ export default async function CustomersPage() {
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={c.stats.customers} value={list.filter((x) => x.active).length} icon={Users} />
-        <StatCard label={c.stats.sold} value={money(totals.total)} icon={HandCoins} tone="gold" href="/sales" />
+        <StatCard label={c.stats.sold} value={money(totals.total)} icon={HandCoins} tone="gold" href="/sales#sales-list" />
         <StatCard label={c.stats.received} value={money(totals.paid)} icon={Wallet} tone="green" />
         <StatCard
           label={c.stats.toCollect}
@@ -42,7 +42,7 @@ export default async function CustomersPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        <Card id="customer-list" className="scroll-mt-24 xl:col-span-2">
           <CardHeader>
             <CardTitle icon={Users}>{c.title}</CardTitle>
           </CardHeader>

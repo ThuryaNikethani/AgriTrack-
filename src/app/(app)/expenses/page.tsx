@@ -83,14 +83,14 @@ export default async function ExpensesPage({
               label={cat.label}
               value={formatCurrency(cat.total)}
               tone="gray"
-              href={`/expenses?${new URLSearchParams({ from: range.fromInput, to: range.toInput, category: cat.value })}`}
+              href={`/expenses?${new URLSearchParams({ from: range.fromInput, to: range.toInput, category: cat.value })}#expense-list`}
               active={category === cat.value}
             />
           ))}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        <Card id="expense-list" className="scroll-mt-24 xl:col-span-2">
           <CardHeader>
             <CardTitle>{c.listTitle}</CardTitle>
           </CardHeader>
