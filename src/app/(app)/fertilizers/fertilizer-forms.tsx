@@ -8,6 +8,7 @@ import { FormMessage, SubmitButton, initialActionState, type ActionState } from 
 import { toDateInput } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import { useSinglishGuard } from "@/components/singlish-guard";
+import { usePinGate } from "@/components/pin-gate";
 import { SuggestInput, type Suggestion } from "@/components/suggest-input";
 
 /** Clears a form after a successful submission. */
@@ -33,10 +34,12 @@ export function FertilizerForm({
   const t = useT();
   const f = t.fertilizers.form;
   const guard = useSinglishGuard();
+  const pin = usePinGate(fertilizer ? { entity: "fertilizer", id: fertilizer.id } : undefined);
 
   return (
-    <form action={formAction} onSubmit={guard.onSubmit} className="grid gap-4 sm:grid-cols-2">
+    <form action={formAction} onSubmit={(ev) => pin.onSubmit(ev) && guard.onSubmit(ev)} className="grid gap-4 sm:grid-cols-2">
       {guard.dialog}
+        {pin.dialog}
       {fertilizer && <input type="hidden" name="id" value={fertilizer.id} />}
       <div className="sm:col-span-2">
         <FormMessage state={state} />

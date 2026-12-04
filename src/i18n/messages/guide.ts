@@ -121,6 +121,7 @@ export const guide = messages({
         "To change your password, press your name at the top right and choose My account.",
         "Create recovery codes there and keep them safe. If you forget your password, press \"Forgot password?\" on the sign-in page and use one of these codes, or ask an admin for a code.",
         "If you no longer need your account, ask an admin to disable or delete it from My account, with the reason.",
+        "A record can be changed or deleted only by the person who entered it. Anyone else is asked for the 4-digit change PIN.",
       ],
     },
     users: {
@@ -257,6 +258,7 @@ export const guide = messages({
         "මුරපදය වෙනස් කිරීමට, ඉහළ දකුණු කෙළවරේ ඇති ඔබේ නම ඔබා \"මගේ ගිණුම\" තෝරන්න.",
         "එහිදී ප්‍රතිසාධන කේත සාදා ඒවා ආරක්ෂිතව තබා ගන්න. මුරපදය අමතක වුවහොත්, පිවිසුම් පිටුවේ \"මුරපදය අමතකද?\" ඔබා එම කේතයක් භාවිත කරන්න, නැතහොත් පරිපාලකගෙන් කේතයක් ලබා ගන්න.",
         "ඔබට තවදුරටත් ගිණුම අවශ්‍ය නැත්නම්, \"මගේ ගිණුම\" තුළින් හේතුව සමඟ එය අක්‍රිය කිරීමට හෝ මැකීමට පරිපාලකගෙන් ඉල්ලන්න.",
+        "වාර්තාවක් වෙනස් කිරීමට හෝ මැකීමට හැක්කේ එය ඇතුළත් කළ කෙනාට පමණි. වෙනත් අයෙකුගෙන් ඉලක්කම් 4ක වෙනස් කිරීමේ PIN අංකය ඉල්ලයි.",
       ],
     },
     users: {

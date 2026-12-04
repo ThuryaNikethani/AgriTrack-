@@ -52,7 +52,7 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
           <>
             <span className="rounded-lg bg-white">
               <DeleteButton
-                action={deleteFertilizer}
+                action={deleteFertilizer} pin="fertilizer"
                 id={fertilizer.id}
                 confirmText={c.detail.deleteConfirm}
               />
@@ -108,7 +108,7 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
                     </TD>
                     <TD className="max-w-xs truncate">{u.notes ?? "-"}</TD>
                     <TD>
-                      <DeleteButton action={deleteUsage} id={u.id} confirmText={c.detail.deleteUsage} />
+                      <DeleteButton action={deleteUsage} pin="fertilizerUsage" id={u.id} confirmText={c.detail.deleteUsage} />
                     </TD>
                   </TR>
                 ))}
@@ -140,7 +140,7 @@ export default async function FertilizerDetailPage({ params }: { params: Promise
                     <TD className="text-right">{formatCurrency(p.totalCost)}</TD>
                     <TD>
                       <DeleteButton
-                        action={deletePurchase}
+                        action={deletePurchase} pin="fertilizerPurchase"
                         id={p.id}
                         confirmText={c.detail.deletePurchase}
                       />

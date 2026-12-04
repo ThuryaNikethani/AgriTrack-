@@ -87,6 +87,13 @@ npm run db:restore -- agritrack-backup-XXXX.json.gz         # checks the file, c
 npm run db:restore -- agritrack-backup-XXXX.json.gz --yes   # replaces all data in DATABASE_URL
 ```
 
+**Change PIN** – a record can be changed or deleted only by the person who entered it, or by someone who gives the 4-digit change PIN. The PIN is set once from the command line and cannot be changed in the app; only its hash is stored:
+
+```bash
+npm run pin:set                 # makes a random PIN and shows it once
+npm run pin:set -- --replace    # makes a new PIN in place of the old one
+```
+
 ## 🚀 What I Learned
 
 - Building a full-stack web application with Next.js, TypeScript and PostgreSQL

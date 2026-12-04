@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { mayChange, pinDeniedState } from "@/lib/change-pin";
 import { allocateCustomerPayment, getCustomerSummaries } from "@/lib/customers";
 import { parseForm, zDate, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
@@ -39,8 +40,9 @@ export async function createCustomer(_prev: ActionState, formData: FormData): Pr
 }
 
 export async function updateCustomer(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("customer", id, user.id, formData))) return pinDeniedState();
   const parsed = await parseForm(customerSchema, formData);
   if (!parsed.success) return parsed.state;
   const { active, ...data } = parsed.data;
@@ -55,8 +57,9 @@ export async function updateCustomer(_prev: ActionState, formData: FormData): Pr
 
 /** Deletes a customer with no purchases; one with purchases is made inactive instead. */
 export async function deleteCustomer(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("customer", id, user.id, formData))) return;
   const sales = await prisma.sale.count({ where: { customerId: id } });
   if (sales > 0) {
     const before = await prisma.customer.findUnique({ where: { id } });

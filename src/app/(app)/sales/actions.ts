@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { mayChange, pinDeniedState } from "@/lib/change-pin";
 import { getCropStock } from "@/lib/sales";
 import { harvestAvailableKg, saleBalance } from "@/lib/customers";
 import { parseForm, zDate, zNonNegative, zOptionalText, zPositive } from "@/lib/forms";
@@ -127,8 +128,9 @@ export async function createSale(_prev: ActionState, formData: FormData): Promis
 }
 
 export async function deleteSale(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("sale", id, user.id, formData))) return;
   const { crop, ...sale } = await prisma.sale.delete({ where: { id }, include: { crop: true } });
   await audit({ action: "DELETE", entity: "sale", entityId: id, label: saleLabel({ ...sale, crop }), before: { ...sale, crop: crop.name } });
   await revalidateSales(sale);
@@ -164,8 +166,9 @@ export async function recordSalePayment(_prev: ActionState, formData: FormData):
 }
 
 export async function deletePayment(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("payment", id, user.id, formData))) return;
   const { sale, ...payment } = await prisma.payment.delete({ where: { id }, include: { sale: true } });
   await audit({ action: "DELETE", entity: "payment", entityId: id, label: paymentLabel(payment, sale.customerName), before: payment });
   await revalidateSales({ ...sale, id: sale.id });
@@ -175,10 +178,11 @@ const editPaymentSchema = paymentSchema.omit({ saleId: true }).extend({ id: z.st
 
 /** Changes a payment. The sale's payments together cannot be more than the sale's total. */
 export async function updatePayment(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const parsed = await parseForm(editPaymentSchema, formData);
   if (!parsed.success) return parsed.state;
   const { id, ...data } = parsed.data;
+  if (!(await mayChange("payment", id, user.id, formData))) return pinDeniedState();
   const t = await getT();
   const p = t.customers.payment;
   const payment = await prisma.payment.findUnique({ where: { id }, include: { sale: { include: { payments: true } } } });
@@ -208,10 +212,11 @@ const editSchema = z.object({
 
 /** Changes a sale (customer, date, harvest, quantity, price, notes). Its payments stay. */
 export async function updateSale(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const parsed = await parseForm(editSchema, formData);
   if (!parsed.success) return parsed.state;
   const { id, ...data } = parsed.data;
+  if (!(await mayChange("sale", id, user.id, formData))) return pinDeniedState();
   const t = await getT();
   const c = t.customers.sale;
   const sale = await prisma.sale.findUnique({ where: { id }, include: { payments: true } });

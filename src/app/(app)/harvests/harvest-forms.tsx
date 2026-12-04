@@ -8,6 +8,7 @@ import { FormMessage, SubmitButton, initialActionState } from "@/components/form
 import { buttonVariants } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
 import { useSinglishGuard } from "@/components/singlish-guard";
+import { usePinGate } from "@/components/pin-gate";
 import { PhotoPicker } from "@/components/photo-picker";
 import { MAX_PHOTOS_PER_HARVEST } from "@/lib/harvest-photo-limits";
 
@@ -89,10 +90,12 @@ export function RecordHarvestForm({
   const t = useT();
   const f = t.harvests.form;
   const guard = useSinglishGuard();
+  const pin = usePinGate(defaultQuantity !== undefined ? { entity: "harvest", id: harvestId } : undefined);
 
   return (
-    <form action={formAction} onSubmit={guard.onSubmit} className="grid gap-4 sm:grid-cols-2">
+    <form action={formAction} onSubmit={(ev) => pin.onSubmit(ev) && guard.onSubmit(ev)} className="grid gap-4 sm:grid-cols-2">
       {guard.dialog}
+        {pin.dialog}
       <input type="hidden" name="id" value={harvestId} />
       <div className="sm:col-span-2">
         <FormMessage state={state} />

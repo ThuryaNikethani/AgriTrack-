@@ -15,6 +15,7 @@
     "db:seed": "prisma db seed",
     "photos:to-cloudinary": "tsx --env-file=.env scripts/move-photos-to-cloudinary.ts",
     "db:restore": "tsx --env-file=.env scripts/restore-backup.ts",
+    "pin:set": "tsx --env-file=.env scripts/set-change-pin.ts",
     "db:studio": "prisma studio"
   },
   "dependencies": {

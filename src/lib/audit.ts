@@ -27,7 +27,7 @@ export type FieldChange = { from: AuditValue; to: AuditValue };
 export type AuditValue = string | number | boolean | null;
 
 /** Fields that are never logged: ids, timestamps, secrets and file contents. */
-const HIDDEN = /^(id|.*Id|createdAt|updatedAt|passwordHash|reset.*|data|thumb|guideSeenAt|storageKey)$/;
+const HIDDEN = /^(id|.*Id|createdAt|updatedAt|passwordHash|reset.*|data|thumb|guideSeenAt|storageKey|pin.*)$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
 
 /** Turns a database value into plain JSON (dates as ISO text, money as a number). */

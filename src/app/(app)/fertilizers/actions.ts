@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { mayChange, pinDeniedState } from "@/lib/change-pin";
 import { refreshAlerts } from "@/lib/notifications";
 import { parseForm, zDate, zNonNegative, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
@@ -40,8 +41,9 @@ export async function createFertilizer(_prev: ActionState, formData: FormData): 
 }
 
 export async function updateFertilizer(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("fertilizer", id, user.id, formData))) return pinDeniedState();
   // Stock is changed only through usage / restock records, so it is not editable here.
   const parsed = await parseForm(fertilizerSchema.omit({ currentStock: true }), formData);
   if (!parsed.success) return parsed.state;
@@ -54,8 +56,9 @@ export async function updateFertilizer(_prev: ActionState, formData: FormData): 
 }
 
 export async function deleteFertilizer(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("fertilizer", id, user.id, formData))) return;
   const fertilizer = await prisma.fertilizer.delete({ where: { id } });
   await audit({ action: "DELETE", entity: "fertilizer", entityId: id, label: fertilizer.name, before: fertilizer });
   revalidateFertilizerPages();
@@ -111,8 +114,9 @@ export async function recordUsage(_prev: ActionState, formData: FormData): Promi
 }
 
 export async function deleteUsage(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("fertilizerUsage", id, user.id, formData))) return;
   const found = await prisma.fertilizerUsage.findUnique({ where: { id }, include: { crop: true, fertilizer: true } });
   if (!found) return;
   const { crop, fertilizer, ...usage } = found;
@@ -186,8 +190,9 @@ export async function recordPurchase(_prev: ActionState, formData: FormData): Pr
 }
 
 export async function deletePurchase(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("fertilizerPurchase", id, user.id, formData))) return;
   const found = await prisma.fertilizerPurchase.findUnique({ where: { id }, include: { fertilizer: true } });
   if (!found) return;
   const { fertilizer, ...purchase } = found;

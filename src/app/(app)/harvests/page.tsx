@@ -136,7 +136,7 @@ export default async function HarvestsPage({ searchParams }: { searchParams: Pro
                     >
                       {isCompleted(h) ? t.common.actions.edit : t.common.actions.record}
                     </Link>
-                    <DeleteButton action={deleteHarvest} id={h.id} confirmText={c.deleteConfirm} />
+                    <DeleteButton action={deleteHarvest} pin="harvest" id={h.id} confirmText={c.deleteConfirm} />
                   </div>
                 </TD>
               </TR>

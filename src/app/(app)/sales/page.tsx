@@ -176,7 +176,7 @@ export default async function SalesPage({
                       </Link>
                     </TD>
                     <TD>
-                      <DeleteButton action={deleteSale} id={s.id} confirmText={c.deleteConfirm} />
+                      <DeleteButton action={deleteSale} pin="sale" id={s.id} confirmText={c.deleteConfirm} />
                     </TD>
                   </TR>
                 ))}

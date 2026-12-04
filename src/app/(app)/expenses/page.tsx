@@ -127,7 +127,7 @@ export default async function ExpensesPage({
                         {c.purchase}
                       </Link>
                     ) : (
-                      <DeleteButton action={deleteExpense} id={e.id} confirmText={c.deleteConfirm} />
+                      <DeleteButton action={deleteExpense} pin="expense" id={e.id} confirmText={c.deleteConfirm} />
                     )}
                   </TD>
                 </TR>

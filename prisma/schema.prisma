@@ -35,6 +35,10 @@ model User {
   resetFailedAttempts Int       @default(0)
   resetLockedUntil    DateTime?
 
+  // Wrong change PINs: after too many, the PIN cannot be tried for a while.
+  pinFailedAttempts Int       @default(0)
+  pinLockedUntil    DateTime?
+
   resetTokens       PasswordResetToken[]
   resetCodes        ResetCode[]
   pushSubscriptions PushSubscription[]
@@ -468,4 +472,11 @@ model AccountRequest {
 
   @@index([status])
   @@index([userId])
+}
+
+/// System-wide values that are set once from a script, not from the app (e.g. the change PIN's hash).
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

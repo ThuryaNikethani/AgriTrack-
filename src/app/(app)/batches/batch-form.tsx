@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { toDateInput } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import { useSinglishGuard } from "@/components/singlish-guard";
+import { usePinGate } from "@/components/pin-gate";
 
 type BatchValues = { id?: string; name: string; startDate: Date; endDate: Date | null; notes?: string | null };
 
@@ -18,11 +19,13 @@ export function BatchForm({ batch, defaults }: { batch?: BatchValues; defaults?:
   const t = useT();
   const f = t.batches.form;
   const guard = useSinglishGuard();
+  const pin = usePinGate(batch?.id ? { entity: "batch", id: batch.id } : undefined);
   const v = batch ?? defaults;
 
   return (
-    <form action={formAction} onSubmit={guard.onSubmit} className="grid gap-4 sm:grid-cols-2">
+    <form action={formAction} onSubmit={(ev) => pin.onSubmit(ev) && guard.onSubmit(ev)} className="grid gap-4 sm:grid-cols-2">
       {guard.dialog}
+        {pin.dialog}
       {batch?.id && <input type="hidden" name="id" value={batch.id} />}
       <div className="sm:col-span-2">
         <FormMessage state={state} />

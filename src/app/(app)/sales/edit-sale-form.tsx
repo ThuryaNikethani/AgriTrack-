@@ -6,6 +6,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
 import { useT } from "@/i18n/client";
 import { useSinglishGuard } from "@/components/singlish-guard";
+import { usePinGate } from "@/components/pin-gate";
 import type { CustomerOption } from "./sale-form";
 
 type HarvestChoice = { id: string; date: string; availableKg: number };
@@ -34,11 +35,13 @@ export function EditSaleForm({
   const c = t.customers.sale;
   const f = t.sales.form;
   const guard = useSinglishGuard();
+  const pin = usePinGate({ entity: "sale", id: sale.id });
   const e = state.errors ?? {};
 
   return (
-    <form action={formAction} onSubmit={guard.onSubmit} className="grid gap-3">
+    <form action={formAction} onSubmit={(ev) => pin.onSubmit(ev) && guard.onSubmit(ev)} className="grid gap-3">
       {guard.dialog}
+        {pin.dialog}
       <input type="hidden" name="id" value={sale.id} />
       <FormMessage state={state} />
       <Field label={c.customer} htmlFor="edit-customer" error={e.customerId}>

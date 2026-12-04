@@ -79,7 +79,7 @@ export default async function InventoryPage() {
                       <StockBadge quantity={i.quantity} reorderLevel={i.reorderLevel} />
                     </TD>
                     <TD>
-                      <DeleteButton action={deleteItem} id={i.id} confirmText={c.deleteConfirm(i.name)} />
+                      <DeleteButton action={deleteItem} pin="inventoryItem" id={i.id} confirmText={c.deleteConfirm(i.name)} />
                     </TD>
                   </TR>
                 ))}

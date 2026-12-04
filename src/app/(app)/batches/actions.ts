@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { mayChange, pinDeniedState } from "@/lib/change-pin";
 import { parseForm, zDate, zOptionalDate, zOptionalText } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { audit } from "@/lib/audit";
@@ -39,8 +40,9 @@ export async function createBatch(_prev: ActionState, formData: FormData): Promi
 }
 
 export async function updateBatch(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("batch", id, user.id, formData))) return pinDeniedState();
   const parsed = await parseForm(batchSchema, formData);
   if (!parsed.success) return parsed.state;
 
@@ -53,8 +55,9 @@ export async function updateBatch(_prev: ActionState, formData: FormData): Promi
 
 /** Deletes only the batch. Its crops (and their harvests, sales, ...) are kept, without a batch. */
 export async function deleteBatch(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("batch", id, user.id, formData))) return;
   const batch = await prisma.batch.delete({ where: { id } });
   await audit({ action: "DELETE", entity: "batch", entityId: id, label: batch.name, before: batch });
   revalidateBatches();

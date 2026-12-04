@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { mayChange } from "@/lib/change-pin";
 import { refreshAlerts } from "@/lib/notifications";
 import { parseForm, zDate, zNonNegative, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
@@ -36,8 +37,9 @@ export async function createItem(_prev: ActionState, formData: FormData): Promis
 }
 
 export async function deleteItem(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("inventoryItem", id, user.id, formData))) return;
   const item = await prisma.inventoryItem.delete({ where: { id } });
   await audit({ action: "DELETE", entity: "inventoryItem", entityId: id, label: item.name, before: item });
   revalidateInventory();

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { mayChange, pinDeniedState } from "@/lib/change-pin";
 import { parseForm, zDate, zOptionalDate, zOptionalText, zPositive } from "@/lib/forms";
 import { expectedKgPerHarvest } from "@/lib/harvest";
 import { clearPendingHarvests, scheduleNextHarvest } from "@/lib/harvest-schedule";
@@ -106,8 +107,9 @@ export async function createCrop(_prev: ActionState, formData: FormData): Promis
 }
 
 export async function updateCrop(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("crop", id, user.id, formData))) return pinDeniedState();
   const parsed = await parseForm(cropSchema, formData);
   if (!parsed.success) return parsed.state;
   parsed.data.batchId = await resolveBatch(parsed.data);
@@ -129,8 +131,9 @@ export async function updateCrop(_prev: ActionState, formData: FormData): Promis
 }
 
 export async function deleteCrop(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("crop", id, user.id, formData))) return;
   const salesCount = await prisma.sale.count({ where: { cropId: id } });
   if (salesCount > 0) {
     // Sales are financial records - keep them. Mark the crop as completed instead.

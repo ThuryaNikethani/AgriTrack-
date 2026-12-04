@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { mayChange, pinDeniedState } from "@/lib/change-pin";
 import { parseForm, zDate, zOptionalDate, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { scheduleNextHarvest } from "@/lib/harvest-schedule";
@@ -74,11 +75,14 @@ const recordSchema = z.object({
 });
 
 export async function recordHarvest(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const parsed = await parseForm(recordSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const { id, ...data } = parsed.data;
+  const current = await prisma.harvest.findUnique({ where: { id }, select: { actualQuantityKg: true } });
+  // Recording a planned harvest is new data; changing a recorded one is an edit.
+  if (current?.actualQuantityKg != null && !(await mayChange("harvest", id, user.id, formData))) return pinDeniedState();
   const soldError = await soldQuantityError(id, data.actualQuantityKg);
   if (soldError) return soldError;
   // Photos are checked first, so nothing is changed if one cannot be saved.
@@ -99,8 +103,9 @@ export async function recordHarvest(_prev: ActionState, formData: FormData): Pro
 }
 
 export async function deleteHarvest(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("harvest", id, user.id, formData))) return;
   await removeCloudPhotos({ harvestId: id });
   const { crop, ...harvest } = await prisma.harvest.delete({ where: { id }, include: { crop: true } });
   await audit({ action: "DELETE", entity: "harvest", entityId: id, label: harvestLabel({ ...harvest, crop }), before: harvest });
@@ -151,8 +156,9 @@ async function markCropHarvesting(cropId: string) {
 }
 
 export async function deleteHarvestPhoto(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("harvestPhoto", id, user.id, formData))) return;
   await removeCloudPhotos({ id });
   const photo = await prisma.harvestPhoto.delete({
     where: { id },

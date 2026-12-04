@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { mayChange } from "@/lib/change-pin";
 import { parseForm, zDate, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { getT } from "@/i18n/server";
@@ -32,8 +33,9 @@ export async function createExpense(_prev: ActionState, formData: FormData): Pro
 }
 
 export async function deleteExpense(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const id = String(formData.get("id") ?? "");
+  if (!(await mayChange("expense", id, user.id, formData))) return;
   const expense = await prisma.expense.findUnique({
     where: { id },
     include: { fertilizerPurchase: true },

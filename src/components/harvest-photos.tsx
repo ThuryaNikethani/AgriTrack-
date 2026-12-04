@@ -19,7 +19,7 @@ export async function HarvestPhotoGallery({ photos }: { photos: { id: string }[]
             <img src={src(photo.id, true)} alt="" loading="lazy" className="h-full w-full object-cover transition hover:scale-105" />
           </a>
           <span className="absolute right-1 top-1 rounded-lg bg-white/90 shadow">
-            <DeleteButton action={deleteHarvestPhoto} id={photo.id} confirmText={p.deleteConfirm} />
+            <DeleteButton action={deleteHarvestPhoto} pin="harvestPhoto" id={photo.id} confirmText={p.deleteConfirm} />
           </span>
         </div>
       ))}

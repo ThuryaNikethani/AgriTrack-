@@ -83,7 +83,7 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
             </Link>
             <span className="rounded-lg bg-white">
               <DeleteButton
-                action={deleteBatch}
+                action={deleteBatch} pin="batch"
                 id={batch.id}
                 confirmText={c.deleteConfirm}
               />

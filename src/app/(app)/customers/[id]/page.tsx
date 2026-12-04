@@ -60,7 +60,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         description={[customer.phone, customer.notes].filter(Boolean).join(" · ") || undefined}
         actions={
           <span className="rounded-lg bg-white">
-            <DeleteButton action={deleteCustomer} id={customer.id} confirmText={c.detail.deleteConfirm} />
+            <DeleteButton action={deleteCustomer} pin="customer" id={customer.id} confirmText={c.detail.deleteConfirm} />
           </span>
         }
       />
@@ -129,7 +129,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                           <EditPaymentButton
                             payment={{ id: p.id, date: toDateInput(p.date), amount: toNumber(p.amount), method: p.method, note: p.note }}
                           />
-                          <DeleteButton action={deletePayment} id={p.id} confirmText={c.payment.deleteConfirm} />
+                          <DeleteButton action={deletePayment} pin="payment" id={p.id} confirmText={c.payment.deleteConfirm} />
                         </div>
                       </TD>
                     </TR>

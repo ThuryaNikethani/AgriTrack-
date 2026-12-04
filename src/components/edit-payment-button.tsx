@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
 import { useSinglishGuard } from "@/components/singlish-guard";
+import { usePinGate } from "@/components/pin-gate";
 import { useT } from "@/i18n/client";
 
 const METHODS = ["CASH", "BANK_TRANSFER", "CHEQUE", "OTHER"] as const;
@@ -40,6 +41,7 @@ function EditPaymentDialog({ payment, onClose }: { payment: PaymentValues; onClo
   const p = t.customers.payment;
   const [state, formAction] = useActionState(updatePayment, initialActionState);
   const guard = useSinglishGuard();
+  const pin = usePinGate({ entity: "payment", id: payment.id });
   const e = state.errors ?? {};
   const id = `edit-pay-${payment.id}`;
 
@@ -61,8 +63,9 @@ function EditPaymentDialog({ payment, onClose }: { payment: PaymentValues; onClo
       aria-labelledby={`${id}-title`}
       onMouseDown={(ev) => ev.target === ev.currentTarget && onClose()}
     >
-      <form action={formAction} onSubmit={guard.onSubmit} className="grid w-full max-w-md gap-3 rounded-3xl bg-white p-6 shadow-lift">
+      <form action={formAction} onSubmit={(ev) => pin.onSubmit(ev) && guard.onSubmit(ev)} className="grid w-full max-w-md gap-3 rounded-3xl bg-white p-6 shadow-lift">
         {guard.dialog}
+        {pin.dialog}
         <div className="mb-1 flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-gold-200 to-gold-400 text-green-950">
             <Wallet className="h-5 w-5" />

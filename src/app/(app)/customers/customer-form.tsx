@@ -7,6 +7,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { FormMessage, SubmitButton, initialActionState } from "@/components/form-helpers";
 import { useT } from "@/i18n/client";
 import { useSinglishGuard } from "@/components/singlish-guard";
+import { usePinGate } from "@/components/pin-gate";
 
 type CustomerFields = Pick<Customer, "id" | "name" | "type" | "phone" | "notes" | "active">;
 
@@ -15,11 +16,13 @@ export function CustomerForm({ customer }: { customer?: CustomerFields }) {
   const t = useT();
   const f = t.customers.form;
   const guard = useSinglishGuard();
+  const pin = usePinGate(customer ? { entity: "customer", id: customer.id } : undefined);
   const e = state.errors ?? {};
 
   return (
-    <form action={formAction} onSubmit={guard.onSubmit} className="grid gap-3">
+    <form action={formAction} onSubmit={(ev) => pin.onSubmit(ev) && guard.onSubmit(ev)} className="grid gap-3">
       {guard.dialog}
+        {pin.dialog}
       {customer && <input type="hidden" name="id" value={customer.id} />}
       <FormMessage state={state} />
       <Field label={f.name} htmlFor="customer-name" error={e.name}>

@@ -13,6 +13,7 @@ import { expectedKgPerHarvest, plannedHarvestCount } from "@/lib/harvest";
 import { DEFAULT_SEASON_DAYS, cropName, findVegetable } from "@/lib/vegetables";
 import { SuggestInput, type Suggestion } from "@/components/suggest-input";
 import { useSinglishGuard } from "@/components/singlish-guard";
+import { usePinGate } from "@/components/pin-gate";
 
 const statuses = ["GROWING", "HARVESTING", "COMPLETED", "FAILED"] as const;
 
@@ -49,6 +50,7 @@ export function CropForm({
   const t = useT();
   const f = t.crops.form;
   const guard = useSinglishGuard();
+  const pin = usePinGate(crop ? { entity: "crop", id: crop.id } : undefined);
   const formRef = useRef<HTMLFormElement>(null);
   const e = state.errors ?? {};
   const d: Partial<Crop> | undefined = crop ?? template?.values;
@@ -102,8 +104,9 @@ export function CropForm({
   }
 
   return (
-    <form ref={formRef} action={formAction} onSubmit={guard.onSubmit} onChange={updatePlan} className="grid gap-4 sm:grid-cols-2">
+    <form ref={formRef} action={formAction} onSubmit={(ev) => pin.onSubmit(ev) && guard.onSubmit(ev)} onChange={updatePlan} className="grid gap-4 sm:grid-cols-2">
       {guard.dialog}
+        {pin.dialog}
       {crop && <input type="hidden" name="id" value={crop.id} />}
       {template && (
         <div className="rounded-2xl border border-gold-300 bg-gold-50 p-4 text-sm sm:col-span-2">

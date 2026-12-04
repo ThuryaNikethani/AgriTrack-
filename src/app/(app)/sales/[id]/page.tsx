@@ -99,7 +99,7 @@ export default async function SalePage({ params }: { params: Promise<{ id: strin
               {c.status[b.status]}
             </Badge>
             <span className="rounded-lg bg-white">
-              <DeleteButton action={deleteSaleAndReturn} id={sale.id} confirmText={t.sales.deleteConfirm} />
+              <DeleteButton action={deleteSaleAndReturn} pin="sale" id={sale.id} confirmText={t.sales.deleteConfirm} />
             </span>
           </>
         }
@@ -148,7 +148,7 @@ export default async function SalePage({ params }: { params: Promise<{ id: strin
                       <EditPaymentButton
                         payment={{ id: p.id, date: toDateInput(p.date), amount: toNumber(p.amount), method: p.method, note: p.note }}
                       />
-                      <DeleteButton action={deletePayment} id={p.id} confirmText={c.payment.deleteConfirm} />
+                      <DeleteButton action={deletePayment} pin="payment" id={p.id} confirmText={c.payment.deleteConfirm} />
                     </div>
                   </TD>
                 </TR>

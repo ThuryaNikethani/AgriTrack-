@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowRight, Trash2 } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
+import { usePinGate } from "@/components/pin-gate";
+import type { PinEntity } from "@/lib/change-pin";
 
 /** Standard result returned by every server action that backs a form. */
 export type ActionState = {
@@ -49,24 +51,36 @@ export function FormMessage({ state }: { state: ActionState }) {
   );
 }
 
-/** Small form that calls a server action after a confirmation prompt. */
+/**
+ * Small form that calls a server action after a confirmation prompt. With
+ * `pin`, someone who did not enter the record is asked for the change PIN.
+ */
 export function DeleteButton({
   action,
   id,
   confirmText,
+  pin,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   id: string;
   confirmText?: string;
+  pin?: PinEntity;
 }) {
   const t = useT();
+  const gate = usePinGate(pin ? { entity: pin, id } : undefined);
   return (
     <form
       action={action}
       onSubmit={(e) => {
-        if (!confirm(confirmText ?? t.common.actions.confirmDelete)) e.preventDefault();
+        // Asked once: the second submit (after the PIN) is already confirmed.
+        if (!(pin && gate.ready()) && !confirm(confirmText ?? t.common.actions.confirmDelete)) {
+          e.preventDefault();
+          return;
+        }
+        gate.onSubmit(e);
       }}
     >
+      {gate.dialog}
       <input type="hidden" name="id" value={id} />
       <Button type="submit" variant="ghost" size="icon" aria-label={t.common.actions.delete} title={t.common.actions.delete}>
         <Trash2 className="text-red-600" />

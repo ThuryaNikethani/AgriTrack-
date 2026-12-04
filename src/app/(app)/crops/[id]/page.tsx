@@ -111,7 +111,7 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
             </Link>
             <span className="rounded-lg bg-white">
               <DeleteButton
-                action={deleteCrop}
+                action={deleteCrop} pin="crop"
                 id={crop.id}
                 confirmText={c.deleteConfirm}
               />
