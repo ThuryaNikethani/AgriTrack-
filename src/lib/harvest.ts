@@ -34,8 +34,9 @@ export function getTiming(h: HarvestLike, today = new Date()): { status: TimingS
   }
   const diff = differenceInCalendarDays(today, h.scheduledDate);
   if (diff > HARVEST_RULES.graceDays) return { status: "OVERDUE", days: diff };
-  if (-diff <= HARVEST_RULES.dueSoonDays) return { status: "DUE_SOON", days: -diff };
-  return { status: "UPCOMING", days: -diff };
+  const daysLeft = Math.max(0, -diff); // never -0
+  if (daysLeft <= HARVEST_RULES.dueSoonDays) return { status: "DUE_SOON", days: daysLeft };
+  return { status: "UPCOMING", days: daysLeft };
 }
 
 export function getQuantity(h: HarvestLike): { status: QuantityStatus; variancePct: number } | null {
