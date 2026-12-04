@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BookOpen, ChevronDown, KeyRound, LogOut, UserRound } from "lucide-react";
 import { logoutAction } from "@/app/login/actions";
 import { getT } from "@/i18n/server";
+import { AutoCloseDetails } from "./auto-close-details";
 
 function initials(name: string) {
   return name
@@ -12,11 +13,11 @@ function initials(name: string) {
     .join("");
 }
 
-/** Avatar button with a dropdown: My account, Change password, Sign out. */
+/** Avatar button with a dropdown: My account, Change password, Guide, Sign out. Closes on an outside click. */
 export async function UserMenu({ name, username, role }: { name: string; username?: string | null; role: "ADMIN" | "STAFF" }) {
   const t = await getT();
   return (
-    <details className="group relative">
+    <AutoCloseDetails className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl border border-gray-200/70 bg-white py-1 pl-1 pr-2 shadow-soft transition hover:border-gray-300 [&::-webkit-details-marker]:hidden">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-green-500 to-green-700 text-sm font-bold text-white ring-2 ring-gold-300/60">
           {initials(name) || "U"}
@@ -53,6 +54,6 @@ export async function UserMenu({ name, username, role }: { name: string; usernam
           </form>
         </nav>
       </div>
-    </details>
+    </AutoCloseDetails>
   );
 }
