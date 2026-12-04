@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const isAdmin = user.role === "ADMIN";
   const [unread, me, pendingRequests] = await Promise.all([
     prisma.notification.count({ where: { read: false } }),
-    prisma.user.findUnique({ where: { id: user.id }, select: { guideSeenAt: true } }),
+    prisma.user.findUnique({ where: { id: user.id }, select: { guideSeenAt: true, name: true, username: true } }),
     isAdmin ? countPendingRequests() : 0,
   ]);
 
@@ -29,7 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <>
           <LanguageSwitcher />
           <NotificationBell unread={unread} />
-          <UserMenu name={user.name ?? user.username ?? "User"} username={user.username} role={user.role} />
+          <UserMenu name={me?.name ?? user.name ?? "User"} username={me?.username ?? user.username} role={user.role} />
         </>
       }
     >

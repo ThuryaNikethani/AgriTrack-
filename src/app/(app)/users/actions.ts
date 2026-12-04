@@ -51,6 +51,38 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
   return { ok: true, message: m.created(parsed.data.name) };
 }
 
+const editSchema = z.object({
+  id: z.string().min(1),
+  name: z.string({ required_error: "Name is required" }).trim().min(1, "Name is required").max(100),
+  username: zUsername,
+  email: z.union([z.literal(""), z.string().trim().email("Enter a valid email")]).optional(),
+});
+
+/** Changes an account's name, username or email. The user signs in with the new username from then on. */
+export async function updateUser(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const parsed = await parseForm(editSchema, formData);
+  if (!parsed.success) return parsed.state;
+
+  const m = (await getT()).users.messages;
+  const { id, name, username } = parsed.data;
+  const email = parsed.data.email ? parsed.data.email.toLowerCase() : null;
+  const before = await prisma.user.findUnique({ where: { id } });
+  if (!before) return { ok: false, message: (await getT()).users.resetCode.notFound };
+  if (await prisma.user.findFirst({ where: { username, id: { not: id } }, select: { id: true } })) {
+    return { ok: false, message: m.exists, errors: { username: [m.inUse] } };
+  }
+  if (email && (await prisma.user.findFirst({ where: { email, id: { not: id } }, select: { id: true } }))) {
+    return { ok: false, message: m.emailExists, errors: { email: [m.inUse] } };
+  }
+
+  const user = await prisma.user.update({ where: { id }, data: { name, username, email } });
+  await audit({ action: "UPDATE", entity: "user", entityId: id, label: user.name, before, after: user });
+  revalidatePath("/users");
+  revalidatePath("/", "layout"); // the name and username in the top menu
+  return { ok: true, message: before.username !== username ? m.usernameChanged(user.name, username) : m.updated(user.name) };
+}
+
 const resetSchema = z.object({
   id: z.string().min(1),
   password: z.string({ required_error: "Password is required" }).min(8, "At least 8 characters"),

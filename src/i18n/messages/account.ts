@@ -328,6 +328,15 @@ export const users = messages({
     inUse: "Already in use",
     created: (name: string) => `Account created for ${name}.`,
     passwordUpdated: "Password updated.",
+    updated: (name: string) => `${name}'s account was updated.`,
+    usernameChanged: (name: string, username: string) => `${name}'s account was updated. They now sign in with the username "${username}".`,
+  },
+  edit: {
+    button: "Edit account",
+    title: (name: string) => `Edit ${name}'s account`,
+    usernameNote: "If you change the username, tell them: they must sign in with the new one. Their password stays the same.",
+    save: "Save",
+    cancel: "Cancel",
   },
 })({
   title: "පරිශීලක කළමනාකරණය",
@@ -374,5 +383,14 @@ export const users = messages({
     inUse: "දැනටමත් භාවිතයේ ඇත",
     created: (name: string) => `${name} සඳහා ගිණුම සෑදුවා.`,
     passwordUpdated: "මුරපදය යාවත්කාලීන කළා.",
+    updated: (name: string) => `${name}ගේ ගිණුම යාවත්කාලීන කළා.`,
+    usernameChanged: (name: string, username: string) => `${name}ගේ ගිණුම යාවත්කාලීන කළා. දැන් ඔවුන් පිවිසිය යුත්තේ "${username}" පරිශීලක නාමයෙනි.`,
+  },
+  edit: {
+    button: "ගිණුම සංස්කරණය කරන්න",
+    title: (name: string) => `${name}ගේ ගිණුම සංස්කරණය`,
+    usernameNote: "පරිශීලක නාමය වෙනස් කළොත් ඔවුන්ට කියන්න: නව නාමයෙන් පිවිසිය යුතුයි. මුරපදය එලෙසම පවතී.",
+    save: "සුරකින්න",
+    cancel: "අවලංගු කරන්න",
   },
 });

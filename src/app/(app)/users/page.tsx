@@ -9,6 +9,7 @@ import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { getT } from "@/i18n/server";
 import { changeRole, deleteUser, toggleActive } from "./actions";
 import { CreateUserForm, ResetCodeButton, ResetPasswordForm } from "./user-forms";
+import { EditUserButton } from "./edit-user";
 import { RequestDecision } from "./request-decision";
 import { UserX } from "lucide-react";
 
@@ -100,6 +101,7 @@ export default async function UsersPage() {
                     <TD>{t.fmt.date(row.createdAt)}</TD>
                     <TD>
                       <div className="flex flex-wrap items-start justify-end gap-1">
+                        <EditUserButton user={{ id: row.id, name: row.name, username: row.username, email: row.email }} />
                         {!self && <ResetCodeButton userId={row.id} name={row.name} />}
                         <ResetPasswordForm userId={row.id} />
                         {!self && (
