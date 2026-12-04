@@ -7,6 +7,7 @@ import { HarvestQuantityBadge, HarvestTimingBadge } from "@/components/harvest-b
 import { HarvestPhotoBadge } from "@/components/harvest-photos";
 import { harvestRowClass, isCompleted, plannedHarvestCount } from "@/lib/harvest";
 import { prisma } from "@/lib/prisma";
+import { toNumber } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +43,13 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
     },
   });
   if (!crop) notFound();
-  const [profit] = await getCropProfitability(undefined, crop.id);
+  const [[profit], paid] = await Promise.all([
+    getCropProfitability(undefined, crop.id),
+    prisma.payment.aggregate({ where: { sale: { cropId: crop.id } }, _sum: { amount: true } }),
+  ]);
+  // Of the sales income, how much the customers have paid so far.
+  const received = Math.round(toNumber(paid._sum.amount) * 100) / 100;
+  const toReceive = Math.max(0, Math.round(((profit?.revenue ?? 0) - received) * 100) / 100);
 
   const harvested = crop.harvests.reduce((sum, h) => sum + (h.actualQuantityKg ?? 0), 0);
   const harvestsDone = crop.harvests.filter((h) => h.actualDate != null).length;
@@ -226,6 +233,16 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
                 <dd className={(profit?.profit ?? 0) < 0 ? "text-red-600" : "text-green-700"}>
                   {formatCurrency(profit?.profit ?? 0)}
                 </dd>
+              </div>
+            </dl>
+            <dl className="mt-3 divide-y divide-gray-100 rounded-xl bg-gray-50 px-3 text-sm">
+              <div className="flex justify-between py-2">
+                <dt className="text-gray-500">{c.received}</dt>
+                <dd className="font-medium text-green-700">{formatCurrency(received)}</dd>
+              </div>
+              <div className="flex justify-between py-2">
+                <dt className="text-gray-500">{c.toReceive}</dt>
+                <dd className={toReceive > 0 ? "font-medium text-red-600" : "text-gray-900"}>{formatCurrency(toReceive)}</dd>
               </div>
             </dl>
           </CardContent>
