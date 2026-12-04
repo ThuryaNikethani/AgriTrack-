@@ -45,6 +45,58 @@ export function photoUrl(publicId: string, thumb: boolean): string {
   });
 }
 
+// Database backups ------------------------------------------------------------
+// Saved as private ("authenticated") raw files; only admins get a signed link.
+
+const BACKUP_FOLDER = "agritrack/backups";
+
+export type BackupFileInfo = { publicId: string; createdAt: string; bytes: number };
+
+export async function uploadBackupFile(gz: Buffer, name: string): Promise<BackupFileInfo> {
+  const result = await new Promise<UploadApiResponse>((resolve, reject) => {
+    client()
+      .uploader.upload_stream(
+        { folder: BACKUP_FOLDER, public_id: `${name}.json.gz`, type: "authenticated", resource_type: "raw", overwrite: true },
+        (error, res) => (error || !res ? reject(error ?? new Error("Upload failed")) : resolve(res)),
+      )
+      .end(gz);
+  });
+  return { publicId: result.public_id, createdAt: result.created_at, bytes: result.bytes };
+}
+
+/** Saved backups, newest first. */
+export async function listBackupFiles(): Promise<BackupFileInfo[]> {
+  if (!isCloudinaryConfigured()) return [];
+  const res = await client().api.resources({
+    resource_type: "raw",
+    type: "authenticated",
+    prefix: `${BACKUP_FOLDER}/`,
+    max_results: 100,
+  });
+  return (res.resources as { public_id: string; created_at: string; bytes: number }[])
+    .map((r) => ({ publicId: r.public_id, createdAt: r.created_at, bytes: r.bytes }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** A short-lived signed link to download one backup. */
+export function backupDownloadUrl(publicId: string): string {
+  return client().utils.private_download_url(publicId, "", {
+    resource_type: "raw",
+    type: "authenticated",
+    expires_at: Math.floor(Date.now() / 1000) + 300,
+    attachment: true,
+  });
+}
+
+export function isBackupId(publicId: string) {
+  return publicId.startsWith(`${BACKUP_FOLDER}/`) && !publicId.includes("..");
+}
+
+export async function deleteBackupFiles(publicIds: string[]) {
+  if (publicIds.length === 0) return;
+  await client().api.delete_resources(publicIds, { type: "authenticated", resource_type: "raw", invalidate: true });
+}
+
 /** Removes photos from Cloudinary (errors are logged, not thrown). */
 export async function deleteCloudPhotos(publicIds: string[]) {
   if (publicIds.length === 0 || !isCloudinaryConfigured()) return;

@@ -1,6 +1,7 @@
 import {
   Bell,
   Contact,
+  DatabaseBackup,
   BookOpen,
   Boxes,
   FileBarChart,
@@ -32,7 +33,8 @@ export type NavHref =
   | "/finance"
   | "/reports"
   | "/users"
-  | "/activity";
+  | "/activity"
+  | "/backups";
 
 export type NavItem = {
   href: NavHref;
@@ -63,6 +65,7 @@ export const navItems: NavItem[] = [
   { href: "/reports", label: "Reports", icon: FileBarChart, group: "Business" },
   { href: "/users", label: "Users", icon: Users, group: "Administration", adminOnly: true },
   { href: "/activity", label: "Activity log", icon: History, group: "Administration", adminOnly: true },
+  { href: "/backups", label: "Backups", icon: DatabaseBackup, group: "Administration", adminOnly: true },
 ];
 
 export function findNavItem(pathname: string) {

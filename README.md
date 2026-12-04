@@ -27,6 +27,7 @@ AgriTrack keeps crops, batches, harvests, fertilizer, inventory, sales, expenses
 - **Reports** – 16 reports, including Batch Summary, Customer Balances and Payments Received, with quick periods (Today … Last year) and filters by batch and crop. Print them on the company letterhead or download as **PDF** or **Excel**
 - **Notifications** – In-app alerts, **phone push notifications** (also on a locked phone) and optional email
 - **Installable App** – Can be added to the home screen on Android and iPhone
+- **Activity Log & Backups** – Admins see who added, changed or deleted each record and what changed. The whole database is backed up to Cloudinary every week, and a backup can be downloaded at any time
 - **Secure Access** – Admin and staff roles, change password, and password reset without email: a code sent to the phone, a one-time code from the admin, or printed recovery codes
 - **Sinhala & English** – The whole system, reports and phone alerts work in Sinhala or English (switch with සිං | EN). Text typed in Singlish can be saved in Sinhala letters, and fields suggest matching values as you type in English, Sinhala or Singlish
 - **Modern Green & Gold Design** – Fully responsive on desktop, tablet and mobile
@@ -77,6 +78,13 @@ cp .env.example .env        # add the database URL and secrets
 npx prisma migrate deploy   # create the tables
 npm run db:seed             # starting data
 npm run dev                 # http://localhost:3000
+```
+
+**Restoring a backup** (a `.json.gz` file from the Backups page):
+
+```bash
+npm run db:restore -- agritrack-backup-XXXX.json.gz         # checks the file, changes nothing
+npm run db:restore -- agritrack-backup-XXXX.json.gz --yes   # replaces all data in DATABASE_URL
 ```
 
 ## 🚀 What I Learned

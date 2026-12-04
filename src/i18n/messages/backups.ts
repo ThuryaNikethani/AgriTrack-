@@ -1,0 +1,46 @@
+import { messages } from "../define";
+
+/** Backups page (admins). */
+export const backups = messages({
+  title: "Backups",
+  description: "Copies of all the system's data, in case something goes wrong.",
+  howTitle: "Automatic backups",
+  how: (kept: number) => [
+    "Every Sunday morning a full copy of the database is saved on Cloudinary automatically.",
+    `The newest ${kept} backups are kept; older ones are removed.`,
+    "Harvest photos are already stored on Cloudinary and are not part of these files.",
+  ],
+  now: "Back up now",
+  saved: (rows: string) => `Backup saved (${rows} records).`,
+  failed: "The backup could not be saved. Please try again.",
+  noCloud: "Cloudinary is not set up, so backups cannot be saved automatically. Use the download below.",
+  downloadTitle: "Download a copy",
+  downloadText: "Download a backup of the data as it is right now, and keep it somewhere safe (for example Google Drive).",
+  downloadNow: "Download a backup now",
+  savedTitle: "Saved backups",
+  cols: { date: "Date", size: "Size" },
+  download: "Download",
+  none: "No backups saved yet.",
+  listFailed: "The saved backups could not be loaded.",
+})({
+  title: "උපස්ථ",
+  description: "යම් දෙයක් වැරදුණොත් භාවිතයට, පද්ධතියේ සියලු දත්තවල පිටපත්.",
+  howTitle: "ස්වයංක්‍රීය උපස්ථ",
+  how: (kept: number) => [
+    "සෑම ඉරිදා උදෑසනකම දත්ත ගබඩාවේ සම්පූර්ණ පිටපතක් ස්වයංක්‍රීයව Cloudinary හි සුරැකේ.",
+    `අලුත්ම උපස්ථ ${kept} තබා ගනී; ඊට වඩා පැරණි ඒවා ඉවත් කෙරේ.`,
+    "අස්වනු ඡායාරූප දැනටමත් Cloudinary හි ඇති නිසා ඒවා මෙම ගොනුවලට ඇතුළත් නොවේ.",
+  ],
+  now: "දැන් උපස්ථ කරන්න",
+  saved: (rows: string) => `උපස්ථය සුරැකුණා (වාර්තා ${rows}).`,
+  failed: "උපස්ථය සුරැකීමට නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න.",
+  noCloud: "Cloudinary සකසා නැති නිසා උපස්ථ ස්වයංක්‍රීයව සුරැකිය නොහැක. පහත බාගත කිරීම භාවිත කරන්න.",
+  downloadTitle: "පිටපතක් බාගත කරන්න",
+  downloadText: "දැනට ඇති දත්තවල උපස්ථයක් බාගත කර, ආරක්ෂිත තැනක (උදා: Google Drive) තබා ගන්න.",
+  downloadNow: "දැන් උපස්ථයක් බාගත කරන්න",
+  savedTitle: "සුරැකි උපස්ථ",
+  cols: { date: "දිනය", size: "ප්‍රමාණය" },
+  download: "බාගත කරන්න",
+  none: "තවම උපස්ථ සුරැකී නැත.",
+  listFailed: "සුරැකි උපස්ථ පූරණය කළ නොහැකි විය.",
+});
