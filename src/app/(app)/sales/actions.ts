@@ -151,6 +151,29 @@ export async function deletePayment(formData: FormData) {
   await revalidateSales({ ...payment.sale, id: payment.sale.id });
 }
 
+const editPaymentSchema = paymentSchema.omit({ saleId: true }).extend({ id: z.string().min(1) });
+
+/** Changes a payment. The sale's payments together cannot be more than the sale's total. */
+export async function updatePayment(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const parsed = await parseForm(editPaymentSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const { id, ...data } = parsed.data;
+  const t = await getT();
+  const p = t.customers.payment;
+  const payment = await prisma.payment.findUnique({ where: { id }, include: { sale: { include: { payments: true } } } });
+  if (!payment) return { ok: false, message: t.sales.messages.cropNotFound };
+  const others = { ...payment.sale, payments: payment.sale.payments.filter((x) => x.id !== id) };
+  const { balance: allowed } = saleBalance(others);
+  if (data.amount > allowed + 1e-9) {
+    const msg = p.tooMuch(t.fmt.currency(allowed));
+    return { ok: false, message: msg, errors: { amount: [msg] } };
+  }
+  await prisma.payment.update({ where: { id }, data: { ...data, note: data.note ?? null } });
+  await revalidateSales({ ...payment.sale, id: payment.sale.id });
+  return { ok: true, message: p.saved };
+}
+
 const editSchema = z.object({
   id: z.string().min(1),
   customerId: z.string({ required_error: "Select a customer" }).min(1),

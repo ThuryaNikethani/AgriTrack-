@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { DeleteButton } from "@/components/form-helpers";
 import { PaymentForm } from "@/components/payment-form";
+import { EditPaymentButton } from "@/components/edit-payment-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
@@ -143,7 +144,12 @@ export default async function SalePage({ params }: { params: Promise<{ id: strin
                   <TD>{p.note ?? "-"}</TD>
                   <TD className="text-right font-medium">{money(p.amount)}</TD>
                   <TD>
-                    <DeleteButton action={deletePayment} id={p.id} confirmText={c.payment.deleteConfirm} />
+                    <div className="flex justify-end gap-1">
+                      <EditPaymentButton
+                        payment={{ id: p.id, date: toDateInput(p.date), amount: toNumber(p.amount), method: p.method, note: p.note }}
+                      />
+                      <DeleteButton action={deletePayment} id={p.id} confirmText={c.payment.deleteConfirm} />
+                    </div>
                   </TD>
                 </TR>
               ))}

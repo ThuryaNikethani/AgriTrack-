@@ -12,7 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { paymentStatusVariant, saleBalance } from "@/lib/customers";
-import { cn } from "@/lib/utils";
+import { cn, toDateInput, toNumber } from "@/lib/utils";
+import { EditPaymentButton } from "@/components/edit-payment-button";
 import { getT } from "@/i18n/server";
 import { deletePayment } from "../../sales/actions";
 import { deleteCustomer, recordCustomerPayment } from "../actions";
@@ -124,7 +125,12 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                       </TD>
                       <TD className="text-right text-green-700">{money(p.amount)}</TD>
                       <TD colSpan={2}>
-                        <DeleteButton action={deletePayment} id={p.id} confirmText={c.payment.deleteConfirm} />
+                        <div className="flex gap-1">
+                          <EditPaymentButton
+                            payment={{ id: p.id, date: toDateInput(p.date), amount: toNumber(p.amount), method: p.method, note: p.note }}
+                          />
+                          <DeleteButton action={deletePayment} id={p.id} confirmText={c.payment.deleteConfirm} />
+                        </div>
                       </TD>
                     </TR>
                   ))}

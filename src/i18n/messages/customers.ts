@@ -70,6 +70,10 @@ export const customers = messages({
     tooMuch: (amount: string) => `This is more than what is owed (${amount}).`,
     recorded: "Payment recorded.",
     nothingDue: "Nothing is owed.",
+    edit: "Edit payment",
+    save: "Save payment",
+    saved: "Payment updated.",
+    cancel: "Cancel",
   },
   sale: {
     customer: "Customer",
@@ -172,6 +176,10 @@ export const customers = messages({
     tooMuch: (amount: string) => `මෙය ගෙවිය යුතු මුදලට (${amount}) වඩා වැඩියි.`,
     recorded: "ගෙවීම සටහන් කළා.",
     nothingDue: "ගෙවිය යුතු කිසිවක් නැත.",
+    edit: "ගෙවීම සංස්කරණය කරන්න",
+    save: "ගෙවීම සුරකින්න",
+    saved: "ගෙවීම යාවත්කාලීන කළා.",
+    cancel: "අවලංගු කරන්න",
   },
   sale: {
     customer: "පාරිභෝගිකයා",
