@@ -6,21 +6,24 @@ import { prisma } from "@/lib/prisma";
 import { syncNotificationsThrottled } from "@/lib/notifications";
 import { requireUser } from "@/lib/session";
 import { GuideTour } from "@/components/guide/guide-tour";
+import { countPendingRequests } from "@/lib/account-requests";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   await syncNotificationsThrottled();
-  const [unread, me] = await Promise.all([
+  const isAdmin = user.role === "ADMIN";
+  const [unread, me, pendingRequests] = await Promise.all([
     prisma.notification.count({ where: { read: false } }),
     prisma.user.findUnique({ where: { id: user.id }, select: { guideSeenAt: true } }),
+    isAdmin ? countPendingRequests() : 0,
   ]);
-  const isAdmin = user.role === "ADMIN";
 
   return (
     <AppShell
       isAdmin={isAdmin}
+      pendingRequests={pendingRequests}
       unread={unread}
       topbar={
         <>

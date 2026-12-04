@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, KeyRound, LifeBuoy, ShieldCheck, UserRound } from "lucide-react";
+import { BookOpen, Clock, KeyRound, LifeBuoy, ShieldCheck, UserRound, UserX } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/page-header";
@@ -10,7 +10,9 @@ import { getT } from "@/i18n/server";
 import { ChangePasswordForm } from "./change-password-form";
 import { RecoveryCodes } from "./recovery-codes";
 import { StartTourButton } from "@/components/guide/guide-tour";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { AccountRequestForm } from "./account-request";
+import { cancelAccountRequest } from "./actions";
 import { RECOVERY_CODE_COUNT, countRecoveryCodes } from "@/lib/reset-codes";
 
 export async function generateMetadata() {
@@ -21,13 +23,17 @@ export default async function AccountPage() {
   const sessionUser = await requireUser();
   const t = await getT();
   const a = t.account;
-  const [user, recoveryLeft] = await Promise.all([
+  const [user, recoveryLeft, lastRequest] = await Promise.all([
     prisma.user.findUnique({
       where: { id: sessionUser.id },
       select: { name: true, email: true, role: true, createdAt: true, updatedAt: true },
     }),
     countRecoveryCodes(sessionUser.id),
+    prisma.accountRequest.findFirst({ where: { userId: sessionUser.id }, orderBy: { createdAt: "desc" } }),
   ]);
+  const r = t.requests;
+  const pending = lastRequest?.status === "PENDING" ? lastRequest : null;
+  const declined = lastRequest?.status === "REJECTED" ? lastRequest : null;
 
   return (
     <>
@@ -110,6 +116,49 @@ export default async function AccountPage() {
             />
           </CardContent>
         </Card>
+
+        {user?.role === "STAFF" && (
+          <Card id="close-account" className="scroll-mt-24 lg:col-start-2">
+            <CardHeader>
+              <CardTitle icon={UserX}>{r.title}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {pending ? (
+                <div className="rounded-xl bg-gold-50 p-4 text-sm ring-1 ring-inset ring-gold-200">
+                  <p className="flex items-center gap-2 font-semibold text-gold-700">
+                    <Clock className="h-4 w-4" /> {r.pendingTitle}
+                  </p>
+                  <p className="mt-1 text-gray-700">{r.pendingText(r.types[pending.type], t.fmt.date(pending.createdAt))}</p>
+                  <p className="mt-2 whitespace-pre-line rounded-lg bg-white/70 p-2.5 text-gray-700">{pending.reason}</p>
+                  <form action={cancelAccountRequest} className="mt-3">
+                    <input type="hidden" name="id" value={pending.id} />
+                    <Button type="submit" variant="outline" size="sm">
+                      {r.cancel}
+                    </Button>
+                  </form>
+                </div>
+              ) : (
+                <>
+                  {declined && (
+                    <div className="rounded-xl bg-red-50 p-4 text-sm ring-1 ring-inset ring-red-200">
+                      <p className="font-semibold text-red-700">{r.rejectedTitle}</p>
+                      <p className="mt-1 text-gray-700">
+                        {r.types[declined.type]} · {r.rejectedText(t.fmt.date(declined.decidedAt))}
+                      </p>
+                      {declined.adminNote && (
+                        <p className="mt-1 text-gray-700">
+                          <span className="font-medium">{r.adminNoteLabel}:</span> {declined.adminNote}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-sm text-gray-600">{r.intro}</p>
+                  <AccountRequestForm />
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
     </>
   );

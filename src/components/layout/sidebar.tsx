@@ -13,11 +13,14 @@ export function Sidebar({
   open = false,
   onClose,
   unread = 0,
+  pendingRequests = 0,
 }: {
   isAdmin?: boolean;
   open?: boolean;
   onClose?: () => void;
   unread?: number;
+  /** Account requests waiting for an admin (shown on Users). */
+  pendingRequests?: number;
 }) {
   const pathname = usePathname();
   const t = useT();
@@ -92,6 +95,9 @@ export function Sidebar({
                           <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">
                             {unread > 99 ? "99+" : unread}
                           </span>
+                        )}
+                        {item.href === "/users" && pendingRequests > 0 && (
+                          <span className="rounded-full bg-gold-400 px-2 py-0.5 text-[11px] font-bold text-green-950">{pendingRequests}</span>
                         )}
                       </Link>
                     );

@@ -10,6 +10,7 @@ import type { ActionState } from "@/components/form-helpers";
 import { createAdminCode } from "@/lib/reset-codes";
 import { getT } from "@/i18n/server";
 import { audit } from "@/lib/audit";
+import { notifyUserOfDecision } from "@/lib/account-requests";
 
 const userSchema = z.object({
   name: z.string({ required_error: "Name is required" }).min(1).max(100),
@@ -109,4 +110,55 @@ export async function generateResetCode(_prev: ResetCodeState, formData: FormDat
   const target = await prisma.user.update({ where: { id }, data: { resetFailedAttempts: 0, resetLockedUntil: null } });
   await audit({ action: "UPDATE", entity: "user", entityId: id, label: target.name, before: { codeIssued: null }, after: { codeIssued: "created" } });
   return { code: await createAdminCode(id) };
+}
+
+const decisionSchema = z.object({
+  id: z.string().min(1),
+  note: z.string().max(500).optional(),
+});
+
+/** "Approve" on an account request. */
+export async function approveAccountRequest(formData: FormData) {
+  await decideAccountRequest(formData, "approve");
+}
+
+/** "Decline" on an account request. */
+export async function rejectAccountRequest(formData: FormData) {
+  await decideAccountRequest(formData, "reject");
+}
+
+/**
+ * Approves (disables or deletes the account) or declines a staff member's request.
+ * The request is kept, with who decided and when.
+ */
+async function decideAccountRequest(formData: FormData, decision: "approve" | "reject") {
+  const admin = await requireAdmin();
+  const parsed = decisionSchema.safeParse({ id: formData.get("id"), note: formData.get("note") ?? undefined });
+  if (!parsed.success) return;
+  const { id } = parsed.data;
+  const note = parsed.data.note?.trim() || null;
+  const request = await prisma.accountRequest.findUnique({ where: { id } });
+  if (!request || request.status !== "PENDING") return;
+  const approve = decision === "approve";
+  const target = request.userId ? await prisma.user.findUnique({ where: { id: request.userId } }) : null;
+  if (approve && target && target.id === admin.id) return; // never remove yourself this way
+
+  const decided = await prisma.accountRequest.update({
+    where: { id },
+    data: { status: approve ? "APPROVED" : "REJECTED", decidedAt: new Date(), decidedByName: admin.name ?? admin.email ?? "Admin", adminNote: note },
+  });
+  await audit({ action: "UPDATE", entity: "accountRequest", entityId: id, label: request.userName, before: request, after: decided });
+
+  if (approve && target) {
+    if (request.type === "DELETE") {
+      await prisma.user.delete({ where: { id: target.id } });
+      await audit({ action: "DELETE", entity: "user", entityId: target.id, label: target.name, before: target });
+    } else {
+      const updated = await prisma.user.update({ where: { id: target.id }, data: { active: false } });
+      await audit({ action: "UPDATE", entity: "user", entityId: target.id, label: target.name, before: target, after: updated });
+    }
+  } else if (target) {
+    await notifyUserOfDecision(target.id, false);
+  }
+  revalidatePath("/users");
 }

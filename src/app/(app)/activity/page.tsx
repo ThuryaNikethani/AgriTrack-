@@ -33,7 +33,7 @@ function showValue(t: Dictionary, entity: string, field: string, v: AuditValue):
   }
   if (ISO_DATE.test(v)) return t.fmt.date(v);
   const lookup: Record<string, Record<string, string> | undefined> = {
-    status: t.common.cropStatus,
+    status: entity === "accountRequest" ? t.requests.statuses : t.common.cropStatus,
     customerType: t.common.customerType,
     role: t.common.roles,
     method: t.customers.methods,
@@ -48,7 +48,9 @@ function showValue(t: Dictionary, entity: string, field: string, v: AuditValue):
           ? t.common.movementType
           : entity === "customer"
             ? t.common.customerType
-            : undefined,
+            : entity === "accountRequest"
+              ? t.requests.types
+              : undefined,
   };
   return lookup[field]?.[v] ?? v;
 }

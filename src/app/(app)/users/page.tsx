@@ -9,6 +9,8 @@ import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { getT } from "@/i18n/server";
 import { changeRole, deleteUser, toggleActive } from "./actions";
 import { CreateUserForm, ResetCodeButton, ResetPasswordForm } from "./user-forms";
+import { RequestDecision } from "./request-decision";
+import { UserX } from "lucide-react";
 
 export async function generateMetadata() {
   return { title: (await getT()).users.shortTitle };
@@ -18,14 +20,47 @@ export default async function UsersPage() {
   const admin = await requireAdmin();
   const t = await getT();
   const u = t.users;
-  const users = await prisma.user.findMany({
-    orderBy: [{ role: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, email: true, role: true, active: true, createdAt: true },
-  });
+  const [users, requests] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: [{ role: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, email: true, role: true, active: true, createdAt: true },
+    }),
+    prisma.accountRequest.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" } }),
+  ]);
+  const r = t.requests;
 
   return (
     <>
       <PageHeader title={u.title} description={u.description} />
+
+      {requests.length > 0 && (
+        <Card id="requests" className="mb-6 scroll-mt-24 border-l-4 border-l-gold-400">
+          <CardHeader>
+            <CardTitle icon={UserX}>
+              {r.adminTitle} ({requests.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-gray-600">{r.adminIntro}</p>
+            {requests.map((q) => (
+              <div key={q.id} className="rounded-xl border border-gray-200 p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-gray-900">{q.userName}</span>
+                  <Badge variant={q.type === "DELETE" ? "danger" : "warning"}>{r.types[q.type]}</Badge>
+                  <span className="text-xs text-gray-500">
+                    {r.cols.date}: {t.fmt.dateTime(q.createdAt)}
+                  </span>
+                </div>
+                <p className="my-3 whitespace-pre-line rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
+                  <span className="font-medium text-gray-500">{r.reason}: </span>
+                  {q.reason}
+                </p>
+                <RequestDecision id={q.id} name={q.userName} type={q.type} />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">

@@ -10,11 +10,13 @@ import { useT } from "@/i18n/client";
 export function AppShell({
   isAdmin,
   unread = 0,
+  pendingRequests = 0,
   topbar,
   children,
 }: {
   isAdmin: boolean;
   unread?: number;
+  pendingRequests?: number;
   topbar?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -25,7 +27,7 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar isAdmin={isAdmin} open={open} onClose={() => setOpen(false)} unread={unread} />
+      <Sidebar isAdmin={isAdmin} open={open} onClose={() => setOpen(false)} unread={unread} pendingRequests={pendingRequests} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-gray-200/60 bg-white/70 px-4 backdrop-blur-xl sm:px-8 print:hidden">
           <button

@@ -38,6 +38,7 @@ model User {
   resetTokens       PasswordResetToken[]
   resetCodes        ResetCode[]
   pushSubscriptions PushSubscription[]
+  accountRequests   AccountRequest[]
 }
 
 /// A browser / phone that has allowed push notifications for a user.
@@ -435,5 +436,36 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([entity, entityId])
+  @@index([userId])
+}
+
+enum AccountRequestType {
+  DISABLE
+  DELETE
+}
+
+enum AccountRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+/// A staff member asking an admin to disable or delete their account, with the reason.
+model AccountRequest {
+  id            String               @id @default(cuid())
+  userId        String? // null once the account is deleted
+  userName      String
+  type          AccountRequestType
+  reason        String
+  status        AccountRequestStatus @default(PENDING)
+  createdAt     DateTime             @default(now())
+  decidedAt     DateTime?
+  decidedByName String?
+  adminNote     String?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
   @@index([userId])
 }

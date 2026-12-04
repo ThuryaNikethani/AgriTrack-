@@ -18,6 +18,7 @@ export const AUDIT_ENTITIES = [
   "customer",
   "expense",
   "user",
+  "accountRequest",
 ] as const;
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
 

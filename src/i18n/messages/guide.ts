@@ -120,6 +120,7 @@ export const guide = messages({
       points: [
         "To change your password, press your name at the top right and choose My account.",
         "Create recovery codes there and keep them safe. If you forget your password, press \"Forgot password?\" on the sign-in page and use one of these codes, or ask an admin for a code.",
+        "If you no longer need your account, ask an admin to disable or delete it from My account, with the reason.",
       ],
     },
     users: {
@@ -127,6 +128,7 @@ export const guide = messages({
       points: [
         "Create accounts for staff and choose who is an admin.",
         "If someone forgets their password, create a code for them here.",
+        "Requests from staff to disable or delete their account appear at the top of this page. Approve or decline them.",
       ],
     },
     done: {
@@ -254,6 +256,7 @@ export const guide = messages({
       points: [
         "මුරපදය වෙනස් කිරීමට, ඉහළ දකුණු කෙළවරේ ඇති ඔබේ නම ඔබා \"මගේ ගිණුම\" තෝරන්න.",
         "එහිදී ප්‍රතිසාධන කේත සාදා ඒවා ආරක්ෂිතව තබා ගන්න. මුරපදය අමතක වුවහොත්, පිවිසුම් පිටුවේ \"මුරපදය අමතකද?\" ඔබා එම කේතයක් භාවිත කරන්න, නැතහොත් පරිපාලකගෙන් කේතයක් ලබා ගන්න.",
+        "ඔබට තවදුරටත් ගිණුම අවශ්‍ය නැත්නම්, \"මගේ ගිණුම\" තුළින් හේතුව සමඟ එය අක්‍රිය කිරීමට හෝ මැකීමට පරිපාලකගෙන් ඉල්ලන්න.",
       ],
     },
     users: {
@@ -261,6 +264,7 @@ export const guide = messages({
       points: [
         "කාර්ය මණ්ඩලය සඳහා ගිණුම් සාදා, පරිපාලකයින් කවුදැයි තෝරන්න.",
         "යමෙකුට මුරපදය අමතක වුවහොත්, මෙතැනින් ඔවුන්ට කේතයක් සාදා දෙන්න.",
+        "කාර්ය මණ්ඩලය තම ගිණුම අක්‍රිය කිරීමට හෝ මැකීමට එවන ඉල්ලීම් මෙම පිටුවේ ඉහළින් පෙන්වයි. ඒවා අනුමත හෝ ප්‍රතික්ෂේප කරන්න.",
       ],
     },
     done: {
