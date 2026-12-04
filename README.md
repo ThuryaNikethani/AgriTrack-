@@ -28,7 +28,7 @@ AgriTrack keeps crops, batches, harvests, fertilizer, inventory, sales, expenses
 - **Notifications** – In-app alerts, **phone push notifications** (also on a locked phone) and optional email
 - **Installable App** – Can be added to the home screen on Android and iPhone
 - **Activity Log & Backups** – Admins see who added, changed or deleted each record and what changed. The whole database is backed up to Cloudinary every week, and a backup can be downloaded at any time
-- **Secure Access** – Admin and staff roles, change password, and password reset without email: a code sent to the phone, a one-time code from the admin, or printed recovery codes
+- **Secure Access** – Sign in with a username and password (email optional), admin and staff roles, change password, and password reset without email: a code sent to the phone, a one-time code from the admin, or printed recovery codes
 - **Sinhala & English** – The whole system, reports and phone alerts work in Sinhala or English (switch with සිං | EN). Text typed in Singlish can be saved in Sinhala letters, and fields suggest matching values as you type in English, Sinhala or Singlish
 - **Modern Green & Gold Design** – Fully responsive on desktop, tablet and mobile
 

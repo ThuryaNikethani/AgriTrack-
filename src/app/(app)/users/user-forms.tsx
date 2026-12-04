@@ -26,8 +26,25 @@ export function CreateUserForm() {
       <Field label={f.name} htmlFor="user-name" error={e.name}>
         <Input id="user-name" name="name" required />
       </Field>
+      <Field label={f.username} htmlFor="user-username" error={e.username}>
+        <Input
+          id="user-username"
+          name="username"
+          required
+          minLength={3}
+          maxLength={30}
+          pattern="[A-Za-z0-9._\-]{3,30}"
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          data-no-translit
+          placeholder={f.usernamePlaceholder}
+        />
+        <p className="text-xs text-gray-500">{f.usernameHelp}</p>
+      </Field>
       <Field label={f.email} htmlFor="user-email" error={e.email}>
-        <Input id="user-email" name="email" type="email" required />
+        <Input id="user-email" name="email" type="email" placeholder={f.emailPlaceholder} />
+        <p className="text-xs text-gray-500">{f.emailHelp}</p>
       </Field>
       <Field label={f.password} htmlFor="user-password" error={e.password}>
         <Input id="user-password" name="password" type="password" minLength={8} required />

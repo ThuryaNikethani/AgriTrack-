@@ -11,10 +11,13 @@ import { createAdminCode } from "@/lib/reset-codes";
 import { getT } from "@/i18n/server";
 import { audit } from "@/lib/audit";
 import { notifyUserOfDecision } from "@/lib/account-requests";
+import { zUsername } from "@/lib/username";
 
 const userSchema = z.object({
   name: z.string({ required_error: "Name is required" }).min(1).max(100),
-  email: z.string({ required_error: "Email is required" }).email("Enter a valid email"),
+  username: zUsername,
+  // Optional: only used to send a password reset link.
+  email: z.union([z.literal(""), z.string().trim().email("Enter a valid email")]).optional(),
   password: z.string({ required_error: "Password is required" }).min(8, "At least 8 characters"),
   role: z.enum(["ADMIN", "STAFF"]),
 });
@@ -25,14 +28,19 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
   if (!parsed.success) return parsed.state;
 
   const m = (await getT()).users.messages;
-  const email = parsed.data.email.toLowerCase();
-  if (await prisma.user.findUnique({ where: { email } })) {
-    return { ok: false, message: m.exists, errors: { email: [m.inUse] } };
+  const { username } = parsed.data;
+  const email = parsed.data.email ? parsed.data.email.toLowerCase() : null;
+  if (await prisma.user.findUnique({ where: { username } })) {
+    return { ok: false, message: m.exists, errors: { username: [m.inUse] } };
+  }
+  if (email && (await prisma.user.findUnique({ where: { email } }))) {
+    return { ok: false, message: m.emailExists, errors: { email: [m.inUse] } };
   }
 
   const user = await prisma.user.create({
     data: {
       name: parsed.data.name,
+      username,
       email,
       role: parsed.data.role,
       passwordHash: await bcrypt.hash(parsed.data.password, 10),

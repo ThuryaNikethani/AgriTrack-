@@ -17,12 +17,12 @@ export function RecoveryCodes({
   remaining,
   total,
   isAdmin,
-  email,
+  username,
 }: {
   remaining: number;
   total: number;
   isAdmin: boolean;
-  email: string;
+  username: string;
 }) {
   const [state, formAction] = useActionState<RecoveryCodesState, FormData>(generateRecoveryCodes, {});
   const [copied, setCopied] = useState(false);
@@ -33,7 +33,7 @@ export function RecoveryCodes({
   const text = () =>
     [
       r.fileTitle,
-      r.fileAccount(email),
+      r.fileAccount(username),
       r.fileCreated(t.fmt.dateTime(new Date())),
       "",
       r.fileHowTo,

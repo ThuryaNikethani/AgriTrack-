@@ -10,6 +10,7 @@ import { isEmailConfigured, sendMail } from "@/lib/email";
 import { createResetToken, findValidToken } from "@/lib/password-reset";
 import { PHONE_CODE_MINUTES, resetPasswordWithCode, sendPhoneCode } from "@/lib/reset-codes";
 import { getT } from "@/i18n/server";
+import { zUsername } from "@/lib/username";
 import type { ActionState } from "@/components/form-helpers";
 
 async function baseUrl() {
@@ -20,10 +21,12 @@ async function baseUrl() {
   return `${proto}://${host}`;
 }
 
-// The same message is shown whether or not the e-mail exists, so accounts cannot be discovered.
+// The same message is shown whether or not the account exists, so accounts cannot be discovered.
+
+const usernameSchema = z.object({ username: zUsername });
 
 export async function requestPasswordReset(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = await parseForm(z.object({ email: z.string({ required_error: "Enter your email" }).email("Enter a valid email") }), formData);
+  const parsed = await parseForm(usernameSchema, formData);
   if (!parsed.success) return parsed.state;
 
   const t = await getT();
@@ -31,8 +34,9 @@ export async function requestPasswordReset(_prev: ActionState, formData: FormDat
     return { ok: false, message: t.auth.forgot.emailNotSetUp };
   }
 
-  const user = await prisma.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
-  if (user?.active) {
+  const user = await prisma.user.findUnique({ where: { username: parsed.data.username } });
+  // The link goes to the email saved on the account, if there is one.
+  if (user?.active && user.email) {
     const token = await createResetToken(user.id);
     if (token) {
       const link = `${await baseUrl()}/reset-password?token=${token}`;
@@ -51,14 +55,12 @@ export async function requestPasswordReset(_prev: ActionState, formData: FormDat
   return { ok: true, message: t.auth.forgot.linkSent };
 }
 
-const emailSchema = z.object({ email: z.string({ required_error: "Enter your email" }).email("Enter a valid email") });
-
 /** Sends a 6-digit code to the phone(s) where this user turned on AgriTrack notifications. */
 export async function requestPhoneCode(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = await parseForm(emailSchema, formData);
+  const parsed = await parseForm(usernameSchema, formData);
   if (!parsed.success) return parsed.state;
 
-  const user = await prisma.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
+  const user = await prisma.user.findUnique({ where: { username: parsed.data.username } });
   if (user?.active) await sendPhoneCode(user.id);
 
   // Same answer either way, so accounts cannot be discovered.
@@ -67,7 +69,7 @@ export async function requestPhoneCode(_prev: ActionState, formData: FormData): 
 
 const codeResetSchema = z
   .object({
-    email: z.string({ required_error: "Enter your email" }).email("Enter a valid email"),
+    username: zUsername,
     code: z.string({ required_error: "Enter the code" }).min(6, "Enter the full code").max(20),
     newPassword: z.string({ required_error: "Enter a new password" }).min(8, "At least 8 characters"),
     confirmPassword: z.string({ required_error: "Confirm the new password" }),
@@ -79,7 +81,7 @@ export async function resetPasswordWithCodeAction(_prev: ActionState, formData: 
   const parsed = await parseForm(codeResetSchema, formData);
   if (!parsed.success) return parsed.state;
 
-  const result = await resetPasswordWithCode(parsed.data.email, parsed.data.code, parsed.data.newPassword);
+  const result = await resetPasswordWithCode(parsed.data.username, parsed.data.code, parsed.data.newPassword);
   if (!result.ok) {
     const f = (await getT()).auth.forgot;
     return result.reason === "locked"

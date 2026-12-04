@@ -23,7 +23,7 @@ export default async function UsersPage() {
   const [users, requests] = await Promise.all([
     prisma.user.findMany({
       orderBy: [{ role: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, email: true, role: true, active: true, createdAt: true },
+      select: { id: true, name: true, username: true, email: true, role: true, active: true, createdAt: true },
     }),
     prisma.accountRequest.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" } }),
   ]);
@@ -71,7 +71,7 @@ export default async function UsersPage() {
             <THead>
               <tr>
                 <TH>{u.cols.name}</TH>
-                <TH>{u.cols.email}</TH>
+                <TH>{u.cols.username}</TH>
                 <TH>{u.cols.role}</TH>
                 <TH>{u.cols.status}</TH>
                 <TH>{u.cols.created}</TH>
@@ -87,7 +87,10 @@ export default async function UsersPage() {
                       {row.name}
                       {self && <span className="ml-1 text-xs text-gray-500">({t.common.words.you})</span>}
                     </TD>
-                    <TD>{row.email}</TD>
+                    <TD>
+                      <span className="font-mono text-[13px]">{row.username}</span>
+                      {row.email && <span className="block text-xs text-gray-500">{row.email}</span>}
+                    </TD>
                     <TD>
                       <Badge variant={row.role === "ADMIN" ? "info" : "default"}>{t.common.roles[row.role]}</Badge>
                     </TD>

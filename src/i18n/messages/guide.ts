@@ -128,6 +128,7 @@ export const guide = messages({
       title: "Users",
       points: [
         "Create accounts for staff and choose who is an admin.",
+        "Each account has a username. Everyone signs in with their username and password; an email address is optional.",
         "If someone forgets their password, create a code for them here.",
         "Requests from staff to disable or delete their account appear at the top of this page. Approve or decline them.",
       ],
@@ -265,6 +266,7 @@ export const guide = messages({
       title: "පරිශීලකයින්",
       points: [
         "කාර්ය මණ්ඩලය සඳහා ගිණුම් සාදා, පරිපාලකයින් කවුදැයි තෝරන්න.",
+        "සෑම ගිණුමකටම පරිශීලක නාමයක් ඇත. හැමෝම පිවිසෙන්නේ තම පරිශීලක නාමය සහ මුරපදයෙනි; ඊමේල් ලිපිනය අවශ්‍ය නම් පමණි.",
         "යමෙකුට මුරපදය අමතක වුවහොත්, මෙතැනින් ඔවුන්ට කේතයක් සාදා දෙන්න.",
         "කාර්ය මණ්ඩලය තම ගිණුම අක්‍රිය කිරීමට හෝ මැකීමට එවන ඉල්ලීම් මෙම පිටුවේ ඉහළින් පෙන්වයි. ඒවා අනුමත හෝ ප්‍රතික්ෂේප කරන්න.",
       ],

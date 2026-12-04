@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { LogIn, Mail } from "lucide-react";
+import { LogIn, UserRound } from "lucide-react";
 import { loginAction } from "./actions";
 import { Label } from "@/components/ui/form-controls";
 import { IconInput, PasswordInput } from "@/components/password-input";
@@ -17,14 +17,16 @@ export function LoginForm() {
     <form action={formAction} className="flex flex-col gap-5">
       <FormMessage state={state} />
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email">{l.email}</Label>
+        <Label htmlFor="username">{l.username}</Label>
         <IconInput
-          icon={Mail}
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
+          icon={UserRound}
+          id="username"
+          name="username"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder={l.usernamePlaceholder}
           required
           autoFocus
         />

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { isPushConfigured, sendPush } from "@/lib/push";
 import { dictionaries } from "@/i18n/dictionaries";
 import { isLocale } from "@/i18n/config";
+import { normalizeUsername } from "@/lib/username";
 
 /**
  * Password reset without email. A user resets their password with one of:
@@ -104,11 +105,11 @@ export async function countRecoveryCodes(userId: string) {
 export type CodeResetResult = { ok: true } | { ok: false; reason: "invalid" | "locked"; minutes?: number };
 
 /**
- * Checks the code for this email and, if it is valid, sets the new password.
+ * Checks the code for this username and, if it is valid, sets the new password.
  * Wrong codes count towards a temporary lock.
  */
-export async function resetPasswordWithCode(email: string, code: string, newPassword: string): Promise<CodeResetResult> {
-  const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+export async function resetPasswordWithCode(username: string, code: string, newPassword: string): Promise<CodeResetResult> {
+  const user = await prisma.user.findUnique({ where: { username: normalizeUsername(username) } });
   if (!user || !user.active) return { ok: false, reason: "invalid" };
 
   const now = new Date();

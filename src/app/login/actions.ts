@@ -8,7 +8,7 @@ import { getT } from "@/i18n/server";
 export async function loginAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
     await signIn("credentials", {
-      email: String(formData.get("email") ?? ""),
+      username: String(formData.get("username") ?? ""),
       password: String(formData.get("password") ?? ""),
       redirectTo: "/dashboard",
     });

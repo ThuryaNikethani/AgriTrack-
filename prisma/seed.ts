@@ -33,20 +33,22 @@ const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 24 * 60 * 60 
 
 async function main() {
   await prisma.user.upsert({
-    where: { email: "admin@agritrack.local" },
+    where: { username: "admin" },
     update: {},
     create: {
       name: "Administrator",
+      username: "admin",
       email: "admin@agritrack.local",
       passwordHash: await bcrypt.hash("admin123", 10),
       role: "ADMIN",
     },
   });
   await prisma.user.upsert({
-    where: { email: "staff@agritrack.local" },
+    where: { username: "staff" },
     update: {},
     create: {
       name: "Polytunnel Staff",
+      username: "staff",
       email: "staff@agritrack.local",
       passwordHash: await bcrypt.hash("staff123", 10),
       role: "STAFF",

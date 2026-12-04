@@ -22,7 +22,8 @@ enum Role {
 model User {
   id           String   @id @default(cuid())
   name         String
-  email        String   @unique
+  username     String   @unique // signs in with this (lower case)
+  email        String?  @unique // optional, for reset links only
   passwordHash String
   role         Role     @default(STAFF)
   active       Boolean  @default(true)

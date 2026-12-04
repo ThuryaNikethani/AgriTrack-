@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { ArrowLeft, KeyRound, Mail, Send, ShieldCheck, Smartphone } from "lucide-react";
+import { ArrowLeft, KeyRound, Send, ShieldCheck, Smartphone, UserRound } from "lucide-react";
 import { requestPasswordReset, requestPhoneCode, resetPasswordWithCodeAction } from "./actions";
 import { Field, Label } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
@@ -10,13 +10,13 @@ import { FormMessage, SubmitButton, initialActionState } from "@/components/form
 import { useT } from "@/i18n/client";
 
 /**
- * Step 1: enter the email and get a code on the phone (or a link by email).
+ * Step 1: enter the username and get a code on the phone (or a link to the saved email).
  * Step 2: enter the code - from the phone, from the admin, or a recovery code -
  * and choose a new password.
  */
 export function ForgotPasswordForm({ emailEnabled }: { emailEnabled: boolean }) {
-  const [step, setStep] = useState<"email" | "code">("email");
-  const [email, setEmail] = useState("");
+  const [step, setStep] = useState<"username" | "code">("username");
+  const [username, setUsername] = useState("");
   const [phoneState, phoneAction] = useActionState(requestPhoneCode, initialActionState);
   const [linkState, linkAction] = useActionState(requestPasswordReset, initialActionState);
   const f = useT().auth.forgot;
@@ -27,7 +27,7 @@ export function ForgotPasswordForm({ emailEnabled }: { emailEnabled: boolean }) 
   }, [phoneState]);
 
   if (step === "code") {
-    return <CodeStep email={email} sentMessage={phoneState.ok ? phoneState.message : undefined} onBack={() => setStep("email")} />;
+    return <CodeStep username={username} sentMessage={phoneState.ok ? phoneState.message : undefined} onBack={() => setStep("username")} />;
   }
 
   const e = phoneState.errors ?? linkState.errors ?? {};
@@ -36,20 +36,22 @@ export function ForgotPasswordForm({ emailEnabled }: { emailEnabled: boolean }) 
       <FormMessage state={linkState.message ? linkState : phoneState} />
       <form action={phoneAction} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="email">{f.email}</Label>
+          <Label htmlFor="username">{f.username}</Label>
           <IconInput
-            icon={Mail}
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={(ev) => setEmail(ev.target.value)}
+            icon={UserRound}
+            id="username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={f.usernamePlaceholder}
+            value={username}
+            onChange={(ev) => setUsername(ev.target.value)}
             required
             autoFocus
           />
-          {e.email && <p className="text-xs font-medium text-red-600">{e.email[0]}</p>}
+          {e.username && <p className="text-xs font-medium text-red-600">{e.username[0]}</p>}
         </div>
         <SubmitButton size="lg" className="h-12 w-full text-base">
           <Smartphone /> {f.sendCode}
@@ -72,7 +74,7 @@ export function ForgotPasswordForm({ emailEnabled }: { emailEnabled: boolean }) 
   );
 }
 
-function CodeStep({ email, sentMessage, onBack }: { email: string; sentMessage?: string; onBack: () => void }) {
+function CodeStep({ username, sentMessage, onBack }: { username: string; sentMessage?: string; onBack: () => void }) {
   const [state, formAction] = useActionState(resetPasswordWithCodeAction, initialActionState);
   const [newPassword, setNewPassword] = useState("");
   const e = state.errors ?? {};
@@ -84,17 +86,19 @@ function CodeStep({ email, sentMessage, onBack }: { email: string; sentMessage?:
         <p className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{sentMessage}</p>
       )}
       <FormMessage state={state} />
-      <Field label={f.email} htmlFor="code-email" error={e.email}>
+      <Field label={f.username} htmlFor="code-username" error={e.username}>
         <IconInput
-          icon={Mail}
-          id="code-email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          defaultValue={email}
-          placeholder="you@example.com"
+          icon={UserRound}
+          id="code-username"
+          name="username"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          defaultValue={username}
+          placeholder={f.usernamePlaceholder}
           required
-          autoFocus={!email}
+          autoFocus={!username}
         />
       </Field>
       <Field label={f.code} htmlFor="code" error={e.code}>
@@ -106,7 +110,7 @@ function CodeStep({ email, sentMessage, onBack }: { email: string; sentMessage?:
           placeholder={f.codePlaceholder}
           className="font-mono tracking-widest"
           required
-          autoFocus={Boolean(email)}
+          autoFocus={Boolean(username)}
         />
         <p className="text-xs text-gray-500">
           {f.codeHint}

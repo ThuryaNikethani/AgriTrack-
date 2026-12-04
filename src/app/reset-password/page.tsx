@@ -42,7 +42,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
   return (
     <AuthLayout
       title={r.title}
-      subtitle={r.subtitle(record.user.email)}
+      subtitle={r.subtitle(record.user.username)}
       footer={back}
     >
       <ResetPasswordForm token={token} />

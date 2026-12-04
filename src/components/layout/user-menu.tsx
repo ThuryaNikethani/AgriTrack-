@@ -13,7 +13,7 @@ function initials(name: string) {
 }
 
 /** Avatar button with a dropdown: My account, Change password, Sign out. */
-export async function UserMenu({ name, email, role }: { name: string; email?: string | null; role: "ADMIN" | "STAFF" }) {
+export async function UserMenu({ name, username, role }: { name: string; username?: string | null; role: "ADMIN" | "STAFF" }) {
   const t = await getT();
   return (
     <details className="group relative">
@@ -31,7 +31,7 @@ export async function UserMenu({ name, email, role }: { name: string; email?: st
       <div className="absolute right-0 z-50 mt-2 w-64 animate-fade-up overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-lift">
         <div className="border-b border-gray-100 bg-gradient-to-r from-green-50 to-gold-50/60 px-4 py-3">
           <p className="text-sm font-bold text-gray-900">{name}</p>
-          {email && <p className="truncate text-xs text-gray-500">{email}</p>}
+          {username && <p className="truncate font-mono text-xs text-gray-500">@{username}</p>}
         </div>
         <nav className="p-1.5 text-sm">
           <Link href="/account" className="flex items-center gap-3 rounded-lg px-3 py-2 text-gray-700 hover:bg-green-50 hover:text-green-800">

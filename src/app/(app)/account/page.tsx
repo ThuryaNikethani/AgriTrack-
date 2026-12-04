@@ -26,7 +26,7 @@ export default async function AccountPage() {
   const [user, recoveryLeft, lastRequest] = await Promise.all([
     prisma.user.findUnique({
       where: { id: sessionUser.id },
-      select: { name: true, email: true, role: true, createdAt: true, updatedAt: true },
+      select: { name: true, username: true, email: true, role: true, createdAt: true, updatedAt: true },
     }),
     countRecoveryCodes(sessionUser.id),
     prisma.accountRequest.findFirst({ where: { userId: sessionUser.id }, orderBy: { createdAt: "desc" } }),
@@ -58,9 +58,15 @@ export default async function AccountPage() {
                 <dd className="font-semibold text-gray-900">{user?.name}</dd>
               </div>
               <div className="flex justify-between py-2.5">
-                <dt className="text-gray-500">{a.email}</dt>
-                <dd className="font-semibold text-gray-900">{user?.email}</dd>
+                <dt className="text-gray-500">{a.username}</dt>
+                <dd className="font-mono font-semibold text-gray-900">{user?.username}</dd>
               </div>
+              {user?.email && (
+                <div className="flex justify-between gap-3 py-2.5">
+                  <dt className="text-gray-500">{a.email}</dt>
+                  <dd className="truncate font-semibold text-gray-900">{user.email}</dd>
+                </div>
+              )}
               <div className="flex justify-between py-2.5">
                 <dt className="text-gray-500">{a.role}</dt>
                 <dd>
@@ -112,7 +118,7 @@ export default async function AccountPage() {
               remaining={recoveryLeft}
               total={RECOVERY_CODE_COUNT}
               isAdmin={user?.role === "ADMIN"}
-              email={user?.email ?? ""}
+              username={user?.username ?? ""}
             />
           </CardContent>
         </Card>

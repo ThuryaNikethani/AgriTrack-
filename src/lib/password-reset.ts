@@ -30,7 +30,7 @@ export async function findValidToken(token: string) {
   if (!token) return null;
   const record = await prisma.passwordResetToken.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { id: true, email: true, name: true, active: true } } },
+    include: { user: { select: { id: true, username: true, email: true, name: true, active: true } } },
   });
   if (!record || record.usedAt || record.expiresAt < new Date() || !record.user.active) return null;
   return record;
