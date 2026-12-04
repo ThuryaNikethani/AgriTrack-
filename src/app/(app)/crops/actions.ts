@@ -13,6 +13,7 @@ import { findVegetable } from "@/lib/vegetables";
 import { getLocale } from "@/i18n/server";
 import { removeCloudPhotos } from "@/lib/harvest-photos";
 import type { ActionState } from "@/components/form-helpers";
+import { audit, cropLabel } from "@/lib/audit";
 
 const cropSchema = z
   .object({
@@ -60,6 +61,7 @@ const cropSchema = z
 async function resolveBatch(data: { batchId: string | null; plantedDate: Date }) {
   if (data.batchId !== NEW_BATCH) return data.batchId;
   const batch = await prisma.batch.create({ data: await suggestNewBatch(data.plantedDate, await getLocale()) });
+  await audit({ action: "CREATE", entity: "batch", entityId: batch.id, label: batch.name, after: batch });
   revalidatePath("/batches");
   return batch.id;
 }
@@ -83,6 +85,8 @@ export async function createCrop(_prev: ActionState, formData: FormData): Promis
       },
     },
   });
+
+  await audit({ action: "CREATE", entity: "crop", entityId: crop.id, label: cropLabel(crop), after: crop });
 
   // "Start new season": the earlier cycle in this bed ends.
   const previousCropId = String(formData.get("previousCropId") ?? "");
@@ -108,7 +112,9 @@ export async function updateCrop(_prev: ActionState, formData: FormData): Promis
   if (!parsed.success) return parsed.state;
   parsed.data.batchId = await resolveBatch(parsed.data);
 
-  await prisma.crop.update({ where: { id }, data: parsed.data });
+  const before = await prisma.crop.findUnique({ where: { id } });
+  const crop = await prisma.crop.update({ where: { id }, data: parsed.data });
+  await audit({ action: "UPDATE", entity: "crop", entityId: id, label: cropLabel(crop), before, after: crop });
   if (parsed.data.status === "COMPLETED" || parsed.data.status === "FAILED") {
     await clearPendingHarvests(id); // the cycle is over - no more harvests to wait for
   } else {
@@ -128,10 +134,13 @@ export async function deleteCrop(formData: FormData) {
   const salesCount = await prisma.sale.count({ where: { cropId: id } });
   if (salesCount > 0) {
     // Sales are financial records - keep them. Mark the crop as completed instead.
-    await prisma.crop.update({ where: { id }, data: { status: "COMPLETED" } });
+    const before = await prisma.crop.findUnique({ where: { id } });
+    const crop = await prisma.crop.update({ where: { id }, data: { status: "COMPLETED" } });
+    await audit({ action: "UPDATE", entity: "crop", entityId: id, label: cropLabel(crop), before, after: crop });
   } else {
     await removeCloudPhotos({ harvest: { cropId: id } });
-    await prisma.crop.delete({ where: { id } });
+    const crop = await prisma.crop.delete({ where: { id } });
+    await audit({ action: "DELETE", entity: "crop", entityId: id, label: cropLabel(crop), before: crop });
   }
   revalidatePath("/crops");
   redirect("/crops");

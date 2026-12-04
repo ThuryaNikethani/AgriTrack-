@@ -1,6 +1,7 @@
 import type { PaymentMethod, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/utils";
+import { audit, dayLabel } from "@/lib/audit";
 
 export type PaymentStatus = "PAID" | "PARTLY_PAID" | "UNPAID";
 
@@ -100,7 +101,16 @@ export async function allocateCustomerPayment(input: {
     left = round(left - part);
   }
   if (left > 0) return left; // owes less than this - nothing saved
-  await prisma.payment.createMany({ data: payments });
+  const created = await prisma.payment.createManyAndReturn({ data: payments, include: { sale: { select: { customerName: true } } } });
+  for (const { sale, ...p } of created) {
+    await audit({
+      action: "CREATE",
+      entity: "payment",
+      entityId: p.id,
+      label: `${sale.customerName ?? ""} · LKR ${toNumber(p.amount).toFixed(2)} · ${dayLabel(p.date)}`,
+      after: p,
+    });
+  }
   return 0;
 }
 

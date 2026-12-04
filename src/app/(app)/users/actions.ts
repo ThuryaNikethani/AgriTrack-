@@ -9,6 +9,7 @@ import { parseForm } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { createAdminCode } from "@/lib/reset-codes";
 import { getT } from "@/i18n/server";
+import { audit } from "@/lib/audit";
 
 const userSchema = z.object({
   name: z.string({ required_error: "Name is required" }).min(1).max(100),
@@ -28,7 +29,7 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
     return { ok: false, message: m.exists, errors: { email: [m.inUse] } };
   }
 
-  await prisma.user.create({
+  const user = await prisma.user.create({
     data: {
       name: parsed.data.name,
       email,
@@ -36,6 +37,7 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
       passwordHash: await bcrypt.hash(parsed.data.password, 10),
     },
   });
+  await audit({ action: "CREATE", entity: "user", entityId: user.id, label: user.name, after: user });
   revalidatePath("/users");
   return { ok: true, message: m.created(parsed.data.name) };
 }
@@ -50,10 +52,12 @@ export async function resetPassword(_prev: ActionState, formData: FormData): Pro
   const parsed = await parseForm(resetSchema, formData);
   if (!parsed.success) return parsed.state;
 
-  await prisma.user.update({
+  const user = await prisma.user.update({
     where: { id: parsed.data.id },
     data: { passwordHash: await bcrypt.hash(parsed.data.password, 10) },
   });
+  // The password itself is never logged, only that an admin set a new one.
+  await audit({ action: "UPDATE", entity: "user", entityId: user.id, label: user.name, before: { password: null }, after: { password: "changed" } });
   return { ok: true, message: (await getT()).users.messages.passwordUpdated };
 }
 
@@ -63,7 +67,8 @@ export async function toggleActive(formData: FormData) {
   if (id === admin.id) return; // cannot deactivate yourself
   const user = await prisma.user.findUnique({ where: { id } });
   if (!user) return;
-  await prisma.user.update({ where: { id }, data: { active: !user.active } });
+  const updated = await prisma.user.update({ where: { id }, data: { active: !user.active } });
+  await audit({ action: "UPDATE", entity: "user", entityId: id, label: user.name, before: user, after: updated });
   revalidatePath("/users");
 }
 
@@ -72,7 +77,9 @@ export async function changeRole(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const role = formData.get("role") === "ADMIN" ? "ADMIN" : "STAFF";
   if (id === admin.id) return; // keep at least the current admin
-  await prisma.user.update({ where: { id }, data: { role } });
+  const before = await prisma.user.findUnique({ where: { id } });
+  const user = await prisma.user.update({ where: { id }, data: { role } });
+  await audit({ action: "UPDATE", entity: "user", entityId: id, label: user.name, before, after: user });
   revalidatePath("/users");
 }
 
@@ -80,7 +87,8 @@ export async function deleteUser(formData: FormData) {
   const admin = await requireAdmin();
   const id = String(formData.get("id") ?? "");
   if (id === admin.id) return;
-  await prisma.user.delete({ where: { id } });
+  const user = await prisma.user.delete({ where: { id } });
+  await audit({ action: "DELETE", entity: "user", entityId: id, label: user.name, before: user });
   revalidatePath("/users");
 }
 
@@ -98,6 +106,7 @@ export async function generateResetCode(_prev: ResetCodeState, formData: FormDat
   if (!user) return { error: rc.notFound };
   if (!user.active) return { error: rc.enableFirst };
   // A fresh code also lifts a lock from earlier wrong codes.
-  await prisma.user.update({ where: { id }, data: { resetFailedAttempts: 0, resetLockedUntil: null } });
+  const target = await prisma.user.update({ where: { id }, data: { resetFailedAttempts: 0, resetLockedUntil: null } });
+  await audit({ action: "UPDATE", entity: "user", entityId: id, label: target.name, before: { codeIssued: null }, after: { codeIssued: "created" } });
   return { code: await createAdminCode(id) };
 }

@@ -10,6 +10,10 @@ import type { ActionState } from "@/components/form-helpers";
 import { scheduleNextHarvest } from "@/lib/harvest-schedule";
 import { MAX_PHOTOS_PER_HARVEST, addHarvestPhotos, photoFiles, removeCloudPhotos, type PhotoError } from "@/lib/harvest-photos";
 import { getT } from "@/i18n/server";
+import { audit, cropLabel, dayLabel } from "@/lib/audit";
+
+const harvestLabel = (h: { scheduledDate: Date; actualDate?: Date | null; crop: { name: string; bedLocation: string | null } }) =>
+  `${cropLabel(h.crop)} · ${dayLabel(h.actualDate ?? h.scheduledDate)}`;
 
 /** Message for a photo that could not be saved. */
 async function photoErrorState(error: PhotoError): Promise<ActionState> {
@@ -44,12 +48,15 @@ export async function createHarvest(_prev: ActionState, formData: FormData): Pro
   const parsed = await parseForm(scheduleSchema, formData);
   if (!parsed.success) return parsed.state;
 
-  const harvest = await prisma.harvest.create({ data: parsed.data });
-  const photoError = await addHarvestPhotos(harvest.id, photoFiles(formData));
+  const harvest = await prisma.harvest.create({ data: parsed.data, include: { crop: true } });
+  const newPhotos = photoFiles(formData);
+  const photoError = await addHarvestPhotos(harvest.id, newPhotos);
   if (photoError) {
     await prisma.harvest.delete({ where: { id: harvest.id } });
     return photoErrorState(photoError);
   }
+  const { crop: _crop, ...created } = harvest;
+  await audit({ action: "CREATE", entity: "harvest", entityId: harvest.id, label: harvestLabel(harvest), after: { ...created, photos: newPhotos.length } });
   if (parsed.data.actualDate) {
     await markCropHarvesting(parsed.data.cropId);
     await scheduleNextHarvest(parsed.data.cropId);
@@ -75,9 +82,15 @@ export async function recordHarvest(_prev: ActionState, formData: FormData): Pro
   const soldError = await soldQuantityError(id, data.actualQuantityKg);
   if (soldError) return soldError;
   // Photos are checked first, so nothing is changed if one cannot be saved.
-  const photoError = await addHarvestPhotos(id, photoFiles(formData));
+  const newPhotos = photoFiles(formData);
+  const photoError = await addHarvestPhotos(id, newPhotos);
   if (photoError) return photoErrorState(photoError);
-  const harvest = await prisma.harvest.update({ where: { id }, data });
+  const before = await prisma.harvest.findUnique({ where: { id } });
+  const { crop, ...harvest } = await prisma.harvest.update({ where: { id }, data, include: { crop: true } });
+  await audit({ action: "UPDATE", entity: "harvest", entityId: id, label: harvestLabel({ ...harvest, crop }), before, after: harvest });
+  if (newPhotos.length > 0) {
+    await audit({ action: "CREATE", entity: "harvestPhoto", entityId: id, label: harvestLabel({ ...harvest, crop }), after: { photos: newPhotos.length } });
+  }
   await markCropHarvesting(harvest.cropId);
   await scheduleNextHarvest(harvest.cropId); // repeated crops: plan the next cut
 
@@ -89,7 +102,8 @@ export async function deleteHarvest(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
   await removeCloudPhotos({ harvestId: id });
-  const harvest = await prisma.harvest.delete({ where: { id } });
+  const { crop, ...harvest } = await prisma.harvest.delete({ where: { id }, include: { crop: true } });
+  await audit({ action: "DELETE", entity: "harvest", entityId: id, label: harvestLabel({ ...harvest, crop }), before: harvest });
   revalidateHarvestPages(harvest.cropId);
 }
 
@@ -140,7 +154,17 @@ export async function deleteHarvestPhoto(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
   await removeCloudPhotos({ id });
-  const photo = await prisma.harvestPhoto.delete({ where: { id }, select: { harvestId: true, harvest: { select: { cropId: true } } } });
+  const photo = await prisma.harvestPhoto.delete({
+    where: { id },
+    select: { harvestId: true, contentType: true, size: true, harvest: { select: { cropId: true, scheduledDate: true, actualDate: true, crop: true } } },
+  });
+  await audit({
+    action: "DELETE",
+    entity: "harvestPhoto",
+    entityId: id,
+    label: harvestLabel(photo.harvest),
+    before: { contentType: photo.contentType, size: photo.size },
+  });
   revalidatePath(`/harvests/${photo.harvestId}/record`);
   revalidateHarvestPages(photo.harvest.cropId);
 }

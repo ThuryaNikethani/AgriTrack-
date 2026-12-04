@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/session";
 import { parseForm, zDate, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { getT } from "@/i18n/server";
+import { audit, dayLabel } from "@/lib/audit";
 
 const expenseSchema = z.object({
   date: zDate,
@@ -21,7 +22,8 @@ export async function createExpense(_prev: ActionState, formData: FormData): Pro
   const parsed = await parseForm(expenseSchema, formData);
   if (!parsed.success) return parsed.state;
 
-  await prisma.expense.create({ data: parsed.data });
+  const expense = await prisma.expense.create({ data: parsed.data });
+  await audit({ action: "CREATE", entity: "expense", entityId: expense.id, label: `${expense.description} · ${dayLabel(expense.date)}`, after: expense });
 
   revalidatePath("/expenses");
   if (parsed.data.cropId) revalidatePath(`/crops/${parsed.data.cropId}`);
@@ -42,6 +44,8 @@ export async function deleteExpense(formData: FormData) {
     return;
   }
   await prisma.expense.delete({ where: { id } });
+  const { fertilizerPurchase: _purchase, ...row } = expense;
+  await audit({ action: "DELETE", entity: "expense", entityId: id, label: `${expense.description} · ${dayLabel(expense.date)}`, before: row });
   revalidatePath("/expenses");
   if (expense.cropId) revalidatePath(`/crops/${expense.cropId}`);
   revalidatePath("/dashboard");

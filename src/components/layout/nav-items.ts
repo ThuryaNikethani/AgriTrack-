@@ -6,6 +6,7 @@ import {
   FileBarChart,
   FlaskConical,
   HandCoins,
+  History,
   Layers,
   LayoutDashboard,
   LineChart,
@@ -30,7 +31,8 @@ export type NavHref =
   | "/expenses"
   | "/finance"
   | "/reports"
-  | "/users";
+  | "/users"
+  | "/activity";
 
 export type NavItem = {
   href: NavHref;
@@ -60,6 +62,7 @@ export const navItems: NavItem[] = [
   { href: "/finance", label: "Finance", icon: LineChart, group: "Business" },
   { href: "/reports", label: "Reports", icon: FileBarChart, group: "Business" },
   { href: "/users", label: "Users", icon: Users, group: "Administration", adminOnly: true },
+  { href: "/activity", label: "Activity log", icon: History, group: "Administration", adminOnly: true },
 ];
 
 export function findNavItem(pathname: string) {

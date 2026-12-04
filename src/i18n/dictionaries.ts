@@ -15,9 +15,10 @@ import { harvests } from "./messages/harvests";
 import { fertilizers } from "./messages/fertilizers";
 import { inventory } from "./messages/inventory";
 import { guide } from "./messages/guide";
+import { activity } from "./messages/activity";
 
 /** Every text group, in both languages. Add new groups here. */
-const groups = { common, nav, dashboard, crops, batches, harvests, fertilizers, inventory, filter, sales, expenses, finance, auth, account, users, notifications, reports, singlish, customers, guide };
+const groups = { common, nav, dashboard, crops, batches, harvests, fertilizers, inventory, filter, sales, expenses, finance, auth, account, users, notifications, reports, singlish, customers, guide, activity };
 
 type Groups = typeof groups;
 type Texts = { [K in keyof Groups]: Groups[K]["en"] };

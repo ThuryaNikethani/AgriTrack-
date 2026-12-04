@@ -10,6 +10,7 @@ import { parseForm, zDate, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { getT } from "@/i18n/server";
 import { refreshAlerts } from "@/lib/notifications";
+import { audit } from "@/lib/audit";
 
 const customerSchema = z.object({
   name: z.string({ required_error: "Name is required" }).min(1).max(100),
@@ -32,6 +33,7 @@ export async function createCustomer(_prev: ActionState, formData: FormData): Pr
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { active: _active, ...data } = parsed.data;
   const customer = await prisma.customer.create({ data: { ...data, phone: data.phone || null } });
+  await audit({ action: "CREATE", entity: "customer", entityId: customer.id, label: customer.name, after: customer });
   revalidateCustomers();
   redirect(`/customers/${customer.id}`);
 }
@@ -42,7 +44,9 @@ export async function updateCustomer(_prev: ActionState, formData: FormData): Pr
   const parsed = await parseForm(customerSchema, formData);
   if (!parsed.success) return parsed.state;
   const { active, ...data } = parsed.data;
-  await prisma.customer.update({ where: { id }, data: { ...data, phone: data.phone || null, active: active === "on" } });
+  const before = await prisma.customer.findUnique({ where: { id } });
+  const customer = await prisma.customer.update({ where: { id }, data: { ...data, phone: data.phone || null, active: active === "on" } });
+  await audit({ action: "UPDATE", entity: "customer", entityId: id, label: customer.name, before, after: customer });
   // Keep the copied name / type on the customer's sales up to date.
   await prisma.sale.updateMany({ where: { customerId: id }, data: { customerName: data.name, customerType: data.type } });
   revalidateCustomers(id);
@@ -55,9 +59,12 @@ export async function deleteCustomer(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const sales = await prisma.sale.count({ where: { customerId: id } });
   if (sales > 0) {
-    await prisma.customer.update({ where: { id }, data: { active: false } });
+    const before = await prisma.customer.findUnique({ where: { id } });
+    const customer = await prisma.customer.update({ where: { id }, data: { active: false } });
+    await audit({ action: "UPDATE", entity: "customer", entityId: id, label: customer.name, before, after: customer });
   } else {
-    await prisma.customer.delete({ where: { id } });
+    const customer = await prisma.customer.delete({ where: { id } });
+    await audit({ action: "DELETE", entity: "customer", entityId: id, label: customer.name, before: customer });
   }
   revalidateCustomers(id);
   redirect("/customers");

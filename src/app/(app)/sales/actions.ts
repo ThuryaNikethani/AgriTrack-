@@ -12,6 +12,12 @@ import type { ActionState } from "@/components/form-helpers";
 import { getT } from "@/i18n/server";
 import { cropName } from "@/lib/vegetables";
 import { refreshAlerts } from "@/lib/notifications";
+import { audit, dayLabel } from "@/lib/audit";
+
+const saleLabel = (s: { quantityKg: number; customerName: string | null; crop: { name: string } }) =>
+  `${s.crop.name} · ${s.customerName ?? ""} · ${s.quantityKg} kg`;
+const paymentLabel = (p: { amount: unknown; date: Date }, customerName: string | null) =>
+  `${customerName ?? ""} · LKR ${Number(p.amount).toFixed(2)} · ${dayLabel(p.date)}`;
 
 const NEW_CUSTOMER = "new";
 
@@ -82,13 +88,14 @@ export async function createSale(_prev: ActionState, formData: FormData): Promis
     return { ok: false, message: c.paidTooMuch, errors: { paidNow: [c.paidTooMuch] } };
   }
 
-  const sale = await prisma.$transaction(async (tx) => {
-    const customer = isNew
+  const { sale, newCustomer } = await prisma.$transaction(async (tx) => {
+    const newCustomer = isNew
       ? await tx.customer.create({
           data: { name: newCustomerName!.trim(), phone: newCustomerPhone?.trim() || null, type: newCustomerType },
         })
-      : await tx.customer.findUniqueOrThrow({ where: { id: data.customerId! } });
-    return tx.sale.create({
+      : null;
+    const customer = newCustomer ?? (await tx.customer.findUniqueOrThrow({ where: { id: data.customerId! } }));
+    const sale = await tx.sale.create({
       data: {
         cropId: data.cropId,
         harvestId,
@@ -102,9 +109,19 @@ export async function createSale(_prev: ActionState, formData: FormData): Promis
         notes: data.notes,
         payments: paidNow > 0 ? { create: { date: data.saleDate, amount: paidNow, method: paymentMethod } } : undefined,
       },
+      include: { crop: true, payments: true },
     });
+    return { sale, newCustomer };
   });
 
+  if (newCustomer) {
+    await audit({ action: "CREATE", entity: "customer", entityId: newCustomer.id, label: newCustomer.name, after: newCustomer });
+  }
+  const { crop, payments, ...saleRow } = sale;
+  await audit({ action: "CREATE", entity: "sale", entityId: sale.id, label: saleLabel(sale), after: { ...saleRow, crop: crop.name } });
+  for (const pay of payments) {
+    await audit({ action: "CREATE", entity: "payment", entityId: pay.id, label: paymentLabel(pay, sale.customerName), after: pay });
+  }
   await revalidateSales(sale);
   return { ok: true, message: t.sales.messages.recorded(t.fmt.currency(totalAmount)) };
 }
@@ -112,7 +129,8 @@ export async function createSale(_prev: ActionState, formData: FormData): Promis
 export async function deleteSale(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
-  const sale = await prisma.sale.delete({ where: { id } });
+  const { crop, ...sale } = await prisma.sale.delete({ where: { id }, include: { crop: true } });
+  await audit({ action: "DELETE", entity: "sale", entityId: id, label: saleLabel({ ...sale, crop }), before: { ...sale, crop: crop.name } });
   await revalidateSales(sale);
 }
 
@@ -139,7 +157,8 @@ export async function recordSalePayment(_prev: ActionState, formData: FormData):
     const msg = p.tooMuch(t.fmt.currency(balance));
     return { ok: false, message: msg, errors: { amount: [msg] } };
   }
-  await prisma.payment.create({ data: parsed.data });
+  const payment = await prisma.payment.create({ data: parsed.data });
+  await audit({ action: "CREATE", entity: "payment", entityId: payment.id, label: paymentLabel(payment, sale.customerName), after: payment });
   await revalidateSales({ ...sale, id: sale.id });
   return { ok: true, message: p.recorded };
 }
@@ -147,8 +166,9 @@ export async function recordSalePayment(_prev: ActionState, formData: FormData):
 export async function deletePayment(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
-  const payment = await prisma.payment.delete({ where: { id }, include: { sale: true } });
-  await revalidateSales({ ...payment.sale, id: payment.sale.id });
+  const { sale, ...payment } = await prisma.payment.delete({ where: { id }, include: { sale: true } });
+  await audit({ action: "DELETE", entity: "payment", entityId: id, label: paymentLabel(payment, sale.customerName), before: payment });
+  await revalidateSales({ ...sale, id: sale.id });
 }
 
 const editPaymentSchema = paymentSchema.omit({ saleId: true }).extend({ id: z.string().min(1) });
@@ -169,7 +189,9 @@ export async function updatePayment(_prev: ActionState, formData: FormData): Pro
     const msg = p.tooMuch(t.fmt.currency(allowed));
     return { ok: false, message: msg, errors: { amount: [msg] } };
   }
-  await prisma.payment.update({ where: { id }, data: { ...data, note: data.note ?? null } });
+  const { sale: _sale, ...before } = payment;
+  const updated = await prisma.payment.update({ where: { id }, data: { ...data, note: data.note ?? null } });
+  await audit({ action: "UPDATE", entity: "payment", entityId: id, label: paymentLabel(updated, payment.sale.customerName), before, after: updated });
   await revalidateSales({ ...payment.sale, id: payment.sale.id });
   return { ok: true, message: p.saved };
 }
@@ -218,7 +240,8 @@ export async function updateSale(_prev: ActionState, formData: FormData): Promis
   }
 
   const customer = await prisma.customer.findUniqueOrThrow({ where: { id: data.customerId } });
-  const updated = await prisma.sale.update({
+  const { payments: _payments, ...beforeSale } = sale;
+  const { crop: saleCrop, ...updated } = await prisma.sale.update({
     where: { id },
     data: {
       customerId: customer.id,
@@ -231,7 +254,9 @@ export async function updateSale(_prev: ActionState, formData: FormData): Promis
       totalAmount,
       notes: data.notes ?? null,
     },
+    include: { crop: true },
   });
+  await audit({ action: "UPDATE", entity: "sale", entityId: id, label: saleLabel({ ...updated, crop: saleCrop }), before: beforeSale, after: updated });
   await revalidateSales({ ...updated, id });
   // The previous customer / harvest pages change too.
   revalidatePath(`/customers/${sale.customerId}`);

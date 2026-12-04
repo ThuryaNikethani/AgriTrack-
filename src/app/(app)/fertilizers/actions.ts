@@ -9,6 +9,7 @@ import { refreshAlerts } from "@/lib/notifications";
 import { parseForm, zDate, zNonNegative, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { getT } from "@/i18n/server";
+import { audit, cropLabel, dayLabel } from "@/lib/audit";
 
 function revalidateFertilizerPages(id?: string) {
   revalidatePath("/fertilizers");
@@ -33,6 +34,7 @@ export async function createFertilizer(_prev: ActionState, formData: FormData): 
   if (!parsed.success) return parsed.state;
 
   const fertilizer = await prisma.fertilizer.create({ data: parsed.data });
+  await audit({ action: "CREATE", entity: "fertilizer", entityId: fertilizer.id, label: fertilizer.name, after: fertilizer });
   revalidateFertilizerPages();
   redirect(`/fertilizers/${fertilizer.id}`);
 }
@@ -44,7 +46,9 @@ export async function updateFertilizer(_prev: ActionState, formData: FormData): 
   const parsed = await parseForm(fertilizerSchema.omit({ currentStock: true }), formData);
   if (!parsed.success) return parsed.state;
 
-  await prisma.fertilizer.update({ where: { id }, data: parsed.data });
+  const before = await prisma.fertilizer.findUnique({ where: { id } });
+  const fertilizer = await prisma.fertilizer.update({ where: { id }, data: parsed.data });
+  await audit({ action: "UPDATE", entity: "fertilizer", entityId: id, label: fertilizer.name, before, after: fertilizer });
   revalidateFertilizerPages(id);
   return { ok: true, message: (await getT()).fertilizers.messages.updated };
 }
@@ -52,7 +56,8 @@ export async function updateFertilizer(_prev: ActionState, formData: FormData): 
 export async function deleteFertilizer(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
-  await prisma.fertilizer.delete({ where: { id } });
+  const fertilizer = await prisma.fertilizer.delete({ where: { id } });
+  await audit({ action: "DELETE", entity: "fertilizer", entityId: id, label: fertilizer.name, before: fertilizer });
   revalidateFertilizerPages();
   redirect("/fertilizers");
 }
@@ -84,13 +89,21 @@ export async function recordUsage(_prev: ActionState, formData: FormData): Promi
     };
   }
 
-  await prisma.$transaction([
-    prisma.fertilizerUsage.create({ data }),
+  const [usage] = await prisma.$transaction([
+    prisma.fertilizerUsage.create({ data, include: { crop: true } }),
     prisma.fertilizer.update({
       where: { id: data.fertilizerId },
       data: { currentStock: { decrement: data.quantity } },
     }),
   ]);
+  const { crop, ...usageRow } = usage;
+  await audit({
+    action: "CREATE",
+    entity: "fertilizerUsage",
+    entityId: usage.id,
+    label: `${fertilizer.name} → ${cropLabel(crop)} · ${dayLabel(usage.date)}`,
+    after: { ...usageRow, unit: fertilizer.unit },
+  });
 
   await refreshAlerts(); // push a low-stock alert right away if needed
   revalidateFertilizerPages(data.fertilizerId);
@@ -100,8 +113,9 @@ export async function recordUsage(_prev: ActionState, formData: FormData): Promi
 export async function deleteUsage(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
-  const usage = await prisma.fertilizerUsage.findUnique({ where: { id } });
-  if (!usage) return;
+  const found = await prisma.fertilizerUsage.findUnique({ where: { id }, include: { crop: true, fertilizer: true } });
+  if (!found) return;
+  const { crop, fertilizer, ...usage } = found;
 
   await prisma.$transaction([
     prisma.fertilizerUsage.delete({ where: { id } }),
@@ -110,6 +124,13 @@ export async function deleteUsage(formData: FormData) {
       data: { currentStock: { increment: usage.quantity } },
     }),
   ]);
+  await audit({
+    action: "DELETE",
+    entity: "fertilizerUsage",
+    entityId: id,
+    label: `${fertilizer.name} → ${cropLabel(crop)} · ${dayLabel(usage.date)}`,
+    before: { ...usage, unit: fertilizer.unit },
+  });
   revalidateFertilizerPages(usage.fertilizerId);
 }
 
@@ -133,7 +154,7 @@ export async function recordPurchase(_prev: ActionState, formData: FormData): Pr
   const fertilizer = await prisma.fertilizer.findUnique({ where: { id: data.fertilizerId } });
   if (!fertilizer) return { ok: false, message: t.fertilizers.messages.notFound };
 
-  await prisma.$transaction(async (tx) => {
+  const purchase = await prisma.$transaction(async (tx) => {
     const expense = await tx.expense.create({
       data: {
         date: data.date,
@@ -142,13 +163,21 @@ export async function recordPurchase(_prev: ActionState, formData: FormData): Pr
         amount: data.totalCost,
       },
     });
-    await tx.fertilizerPurchase.create({
+    const created = await tx.fertilizerPurchase.create({
       data: { ...data, expenseId: expense.id },
     });
     await tx.fertilizer.update({
       where: { id: data.fertilizerId },
       data: { currentStock: { increment: data.quantity } },
     });
+    return created;
+  });
+  await audit({
+    action: "CREATE",
+    entity: "fertilizerPurchase",
+    entityId: purchase.id,
+    label: `${fertilizer.name} · ${dayLabel(purchase.date)}`,
+    after: { ...purchase, unit: fertilizer.unit },
   });
 
   revalidateFertilizerPages(data.fertilizerId);
@@ -159,8 +188,9 @@ export async function recordPurchase(_prev: ActionState, formData: FormData): Pr
 export async function deletePurchase(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
-  const purchase = await prisma.fertilizerPurchase.findUnique({ where: { id } });
-  if (!purchase) return;
+  const found = await prisma.fertilizerPurchase.findUnique({ where: { id }, include: { fertilizer: true } });
+  if (!found) return;
+  const { fertilizer, ...purchase } = found;
 
   await prisma.$transaction(async (tx) => {
     await tx.fertilizerPurchase.delete({ where: { id } });
@@ -169,6 +199,13 @@ export async function deletePurchase(formData: FormData) {
       where: { id: purchase.fertilizerId },
       data: { currentStock: { decrement: purchase.quantity } },
     });
+  });
+  await audit({
+    action: "DELETE",
+    entity: "fertilizerPurchase",
+    entityId: id,
+    label: `${fertilizer.name} · ${dayLabel(purchase.date)}`,
+    before: { ...purchase, unit: fertilizer.unit },
   });
 
   revalidateFertilizerPages(purchase.fertilizerId);

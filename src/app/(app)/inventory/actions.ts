@@ -8,6 +8,7 @@ import { refreshAlerts } from "@/lib/notifications";
 import { parseForm, zDate, zNonNegative, zOptionalText, zPositive } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
 import { getT } from "@/i18n/server";
+import { audit, dayLabel } from "@/lib/audit";
 
 function revalidateInventory() {
   revalidatePath("/inventory");
@@ -28,7 +29,8 @@ export async function createItem(_prev: ActionState, formData: FormData): Promis
   const parsed = await parseForm(itemSchema, formData);
   if (!parsed.success) return parsed.state;
 
-  await prisma.inventoryItem.create({ data: parsed.data });
+  const item = await prisma.inventoryItem.create({ data: parsed.data });
+  await audit({ action: "CREATE", entity: "inventoryItem", entityId: item.id, label: item.name, after: item });
   revalidateInventory();
   return { ok: true, message: (await getT()).inventory.messages.added(parsed.data.name) };
 }
@@ -36,7 +38,8 @@ export async function createItem(_prev: ActionState, formData: FormData): Promis
 export async function deleteItem(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
-  await prisma.inventoryItem.delete({ where: { id } });
+  const item = await prisma.inventoryItem.delete({ where: { id } });
+  await audit({ action: "DELETE", entity: "inventoryItem", entityId: id, label: item.name, before: item });
   revalidateInventory();
 }
 
@@ -66,13 +69,20 @@ export async function recordMovement(_prev: ActionState, formData: FormData): Pr
     };
   }
 
-  await prisma.$transaction([
+  const [movement] = await prisma.$transaction([
     prisma.inventoryMovement.create({ data }),
     prisma.inventoryItem.update({
       where: { id: data.itemId },
       data: { quantity: data.type === "IN" ? { increment: data.quantity } : { decrement: data.quantity } },
     }),
   ]);
+  await audit({
+    action: "CREATE",
+    entity: "inventoryMovement",
+    entityId: movement.id,
+    label: `${item.name} · ${dayLabel(movement.date)}`,
+    after: { ...movement, unit: item.unit },
+  });
 
   await refreshAlerts(); // push a low-stock alert right away if needed
   revalidateInventory();

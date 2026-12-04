@@ -414,3 +414,26 @@ model Notification {
   pushed    Boolean          @default(false)
   createdAt DateTime         @default(now())
 }
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+/// Who added, changed or deleted a record, and what changed. Kept even after the user is deleted.
+model AuditLog {
+  id        String      @id @default(cuid())
+  createdAt DateTime    @default(now())
+  userId    String?
+  userName  String
+  action    AuditAction
+  entity    String // e.g. "crop", "sale" (see AUDIT_ENTITIES in src/lib/audit.ts)
+  entityId  String?
+  label     String // what the record is, e.g. "Tomato (Bed A)"
+  changes   Json? // updates: { field: { from, to } }; adds and deletes: the record's fields
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@index([userId])
+}

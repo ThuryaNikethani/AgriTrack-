@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { parseForm, zDate, zOptionalDate, zOptionalText } from "@/lib/forms";
 import type { ActionState } from "@/components/form-helpers";
+import { audit } from "@/lib/audit";
 
 const batchSchema = z
   .object({
@@ -32,6 +33,7 @@ export async function createBatch(_prev: ActionState, formData: FormData): Promi
   if (!parsed.success) return parsed.state;
 
   const batch = await prisma.batch.create({ data: { ...parsed.data, endDate: parsed.data.endDate ?? null } });
+  await audit({ action: "CREATE", entity: "batch", entityId: batch.id, label: batch.name, after: batch });
   revalidateBatches();
   redirect(`/batches/${batch.id}`);
 }
@@ -42,7 +44,9 @@ export async function updateBatch(_prev: ActionState, formData: FormData): Promi
   const parsed = await parseForm(batchSchema, formData);
   if (!parsed.success) return parsed.state;
 
-  await prisma.batch.update({ where: { id }, data: { ...parsed.data, endDate: parsed.data.endDate ?? null } });
+  const before = await prisma.batch.findUnique({ where: { id } });
+  const batch = await prisma.batch.update({ where: { id }, data: { ...parsed.data, endDate: parsed.data.endDate ?? null } });
+  await audit({ action: "UPDATE", entity: "batch", entityId: id, label: batch.name, before, after: batch });
   revalidateBatches(id);
   redirect(`/batches/${id}`);
 }
@@ -51,7 +55,8 @@ export async function updateBatch(_prev: ActionState, formData: FormData): Promi
 export async function deleteBatch(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id") ?? "");
-  await prisma.batch.delete({ where: { id } });
+  const batch = await prisma.batch.delete({ where: { id } });
+  await audit({ action: "DELETE", entity: "batch", entityId: id, label: batch.name, before: batch });
   revalidateBatches();
   redirect("/batches");
 }
