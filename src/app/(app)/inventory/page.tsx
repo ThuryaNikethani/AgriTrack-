@@ -7,7 +7,8 @@ import { StockBadge } from "@/components/stock-badge";
 import { DeleteButton } from "@/components/form-helpers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
-import { getStockStatus, stockRowClass } from "@/lib/stock";
+import { getStockStatus, matchesStockFilter, parseStockFilter, stockRowClass } from "@/lib/stock";
+import { ActiveFilter } from "@/components/active-filter";
 import { getT } from "@/i18n/server";
 import { inventoryFormSuggestions } from "@/lib/suggestions";
 import { deleteItem } from "./actions";
@@ -17,7 +18,8 @@ export async function generateMetadata() {
   return { title: (await getT()).inventory.shortTitle };
 }
 
-export default async function InventoryPage() {
+export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ stock?: string }> }) {
+  const stock = parseStockFilter((await searchParams).stock);
   const t = await getT();
   const c = t.inventory;
   const { date: formatDate, number: formatNumber } = t.fmt;
@@ -32,6 +34,9 @@ export default async function InventoryPage() {
     ...items.map((i) => getStockStatus(i.quantity, i.reorderLevel)),
     ...fertilizers.map((f) => getStockStatus(f.currentStock, f.reorderLevel)),
   ];
+  // A stat card can narrow both lists to low or finished stock.
+  const shownItems = items.filter((i) => matchesStockFilter(getStockStatus(i.quantity, i.reorderLevel), stock));
+  const shownFertilizers = fertilizers.filter((f) => matchesStockFilter(getStockStatus(f.currentStock, f.reorderLevel), stock));
 
   return (
     <>
@@ -41,10 +46,25 @@ export default async function InventoryPage() {
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label={c.stats.items} value={items.length + fertilizers.length} icon={Boxes} />
-        <StatCard label={c.stats.low} value={all.filter((s) => s === "LOW").length} icon={AlertTriangle} tone="amber" />
-        <StatCard label={c.stats.out} value={all.filter((s) => s === "OUT").length} icon={PackageX} tone="red" />
+        <StatCard label={c.stats.items} value={items.length + fertilizers.length} icon={Boxes} href="/inventory" active={!stock} />
+        <StatCard
+          label={c.stats.low}
+          value={all.filter((s) => s === "LOW").length}
+          icon={AlertTriangle}
+          tone="amber"
+          href="/inventory?stock=low"
+          active={stock === "low"}
+        />
+        <StatCard
+          label={c.stats.out}
+          value={all.filter((s) => s === "OUT").length}
+          icon={PackageX}
+          tone="red"
+          href="/inventory?stock=out"
+          active={stock === "out"}
+        />
       </div>
+      {stock && <ActiveFilter label={t.filter.stock[stock]} clearHref="/inventory" />}
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
@@ -64,8 +84,8 @@ export default async function InventoryPage() {
                 </tr>
               </THead>
               <TBody>
-                {items.length === 0 && <EmptyRow colSpan={6} />}
-                {items.map((i) => (
+                {shownItems.length === 0 && <EmptyRow colSpan={6} />}
+                {shownItems.map((i) => (
                   <TR key={i.id} className={stockRowClass(getStockStatus(i.quantity, i.reorderLevel))}>
                     <TD className="font-medium">{i.name}</TD>
                     <TD>{t.common.inventoryCategory[i.category]}</TD>
@@ -101,8 +121,8 @@ export default async function InventoryPage() {
                 </tr>
               </THead>
               <TBody>
-                {fertilizers.length === 0 && <EmptyRow colSpan={4} />}
-                {fertilizers.map((f) => (
+                {shownFertilizers.length === 0 && <EmptyRow colSpan={4} />}
+                {shownFertilizers.map((f) => (
                   <TR key={f.id} className={stockRowClass(getStockStatus(f.currentStock, f.reorderLevel))}>
                     <TD>
                       <Link href={`/fertilizers/${f.id}`} className="font-medium text-green-700 hover:underline">

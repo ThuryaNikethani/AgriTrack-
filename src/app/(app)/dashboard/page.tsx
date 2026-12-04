@@ -14,7 +14,7 @@ import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table
 import { getFinancialSummary, getPeriodSeries } from "@/lib/finance";
 import { getQuantity, getTiming, harvestRowClass, HARVEST_RULES } from "@/lib/harvest";
 import { getStockStatus } from "@/lib/stock";
-import { startOfToday } from "@/lib/utils";
+import { startOfToday, toDateInput } from "@/lib/utils";
 import { cropName } from "@/lib/vegetables";
 import { getT } from "@/i18n/server";
 import { getPaymentsReceived, saleBalance } from "@/lib/customers";
@@ -74,6 +74,9 @@ export default async function DashboardPage() {
   const dueSoon = attentionHarvests.filter((h) => getTiming(h).status === "DUE_SOON");
   const belowTarget = recentCompleted.filter((h) => getQuantity(h)?.status === "BELOW");
 
+  // This month, for the sales and expenses lists the money cards open.
+  const monthQuery = new URLSearchParams({ from: toDateInput(monthStart), to: toDateInput(now) }).toString();
+
   const lowStock = [
     ...fertilizers.map((f) => ({
       id: f.id,
@@ -106,13 +109,14 @@ export default async function DashboardPage() {
       <DashboardHero name={user.name ?? "there"} alerts={overdue.length + dueSoon.length + lowStock.length} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={d.stats.activeCrops} value={activeCrops.length} icon={Sprout} />
+        <StatCard label={d.stats.activeCrops} value={activeCrops.length} icon={Sprout} href="/crops" />
         <StatCard
           label={d.stats.overdueHarvests}
           value={overdue.length}
           icon={AlertTriangle}
           tone={overdue.length ? "red" : "gray"}
           hint={d.stats.dueNext(dueSoon.length, HARVEST_RULES.dueSoonDays)}
+          href="/harvests?filter=overdue"
         />
         <StatCard
           label={d.stats.belowTarget}
@@ -120,6 +124,7 @@ export default async function DashboardPage() {
           icon={TrendingDown}
           tone={belowTarget.length ? "red" : "gray"}
           hint={d.stats.inLast5}
+          href="/harvests?filter=issues"
         />
         <StatCard
           label={d.stats.stockToReorder}
@@ -127,6 +132,7 @@ export default async function DashboardPage() {
           icon={PackageX}
           tone={lowStock.length ? "amber" : "gray"}
           hint={d.stats.fertilizerSupplies}
+          href="/inventory?stock=reorder"
         />
         <StatCard
           label={d.stats.revenueMonth}
@@ -134,13 +140,21 @@ export default async function DashboardPage() {
           hint={d.stats.receivedMonth(formatCurrency(receivedMonth))}
           icon={TrendingUp}
           tone="gold"
+          href={`/sales?${monthQuery}`}
         />
-        <StatCard label={d.stats.expensesMonth} value={formatCurrency(month.totalExpenses)} icon={TrendingDown} tone="red" />
+        <StatCard
+          label={d.stats.expensesMonth}
+          value={formatCurrency(month.totalExpenses)}
+          icon={TrendingDown}
+          tone="red"
+          href={`/expenses?${monthQuery}`}
+        />
         <StatCard
           label={month.netProfit >= 0 ? d.stats.profitMonth : d.stats.lossMonth}
           value={formatCurrency(month.netProfit)}
           icon={Wallet}
           tone={month.netProfit >= 0 ? "sky" : "red"}
+          href="/finance"
         />
         <StatCard
           label={d.stats.toCollect}
@@ -148,6 +162,7 @@ export default async function DashboardPage() {
           icon={WalletCards}
           tone={toCollect > 0 ? "red" : "gray"}
           hint={d.stats.toCollectHint(owed.length)}
+          href="/customers"
         />
       </div>
 

@@ -78,7 +78,14 @@ export default async function ExpensesPage({
           .sort((a, b) => b.total - a.total)
           .slice(0, 3)
           .map((cat) => (
-            <StatCard key={cat.value} label={cat.label} value={formatCurrency(cat.total)} tone="gray" />
+            <StatCard
+              key={cat.value}
+              label={cat.label}
+              value={formatCurrency(cat.total)}
+              tone="gray"
+              href={`/expenses?${new URLSearchParams({ from: range.fromInput, to: range.toInput, category: cat.value })}`}
+              active={category === cat.value}
+            />
           ))}
       </div>
 

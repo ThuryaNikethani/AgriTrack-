@@ -109,6 +109,7 @@ export default async function SalesPage({
           hint={cu.stats.toCollectHint}
           icon={WalletCards}
           tone={sum((s) => s.balance) > 0 ? "red" : "gray"}
+          href="/customers"
         />
         <StatCard label={c.stats.villa} value={money(sum((s) => (s.customerType === "VILLA" ? s.total : 0)))} icon={Building2} tone="sky" />
       </div>

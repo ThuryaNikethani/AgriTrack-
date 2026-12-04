@@ -75,10 +75,31 @@ export default async function HarvestsPage({ searchParams }: { searchParams: Pro
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={c.stats.overdue} value={overdue.length} icon={AlertTriangle} tone="red" hint={c.stats.overdueHint} />
-        <StatCard label={c.stats.dueSoon(HARVEST_RULES.dueSoonDays)} value={dueSoon.length} icon={CalendarClock} tone="amber" />
-        <StatCard label={c.stats.late} value={late.length} icon={ClipboardCheck} tone="red" />
-        <StatCard label={c.stats.below} value={below.length} icon={TrendingDown} tone="red" hint={c.stats.belowHint} />
+        <StatCard
+          label={c.stats.overdue}
+          value={overdue.length}
+          icon={AlertTriangle}
+          tone="red"
+          hint={c.stats.overdueHint}
+          href="/harvests?filter=overdue"
+          active={filter === "overdue"}
+        />
+        <StatCard
+          label={c.stats.dueSoon(HARVEST_RULES.dueSoonDays)}
+          value={dueSoon.length}
+          icon={CalendarClock}
+          tone="amber"
+          href="/harvests?filter=pending"
+        />
+        <StatCard label={c.stats.late} value={late.length} icon={ClipboardCheck} tone="red" href="/harvests?filter=issues" />
+        <StatCard
+          label={c.stats.below}
+          value={below.length}
+          icon={TrendingDown}
+          tone="red"
+          hint={c.stats.belowHint}
+          href="/harvests?filter=issues"
+        />
       </div>
 
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

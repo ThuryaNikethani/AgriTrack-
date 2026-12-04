@@ -8,6 +8,9 @@ export const filter = messages({
   to: "To",
   all: "All",
   apply: "Apply",
+  showing: "Showing",
+  showAll: "Show all",
+  stock: { low: "Low stock", out: "Out of stock", reorder: "Low or out of stock" },
 })({
   title: "පෙරහන",
   choosePeriod: "කාල සීමාවක් තෝරන්න",
@@ -15,6 +18,9 @@ export const filter = messages({
   to: "දක්වා",
   all: "සියල්ල",
   apply: "යොදන්න",
+  showing: "පෙන්වන්නේ",
+  showAll: "සියල්ල පෙන්වන්න",
+  stock: { low: "තොග අඩුයි", out: "තොග අවසන්", reorder: "තොග අඩු හෝ අවසන්" },
 });
 
 export const sales = messages({

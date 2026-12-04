@@ -35,6 +35,7 @@ export default async function FinancePage({
   const params = await searchParams;
   const view: Granularity = params.view && params.view in VIEWS ? (params.view as Granularity) : "month";
   const range = parseDateRange(params, VIEWS[view].defaultFrom());
+  const rangeQuery = new URLSearchParams({ from: range.fromInput, to: range.toInput }).toString();
   const t = await getT();
   const c = t.finance;
   const formatCurrency = t.fmt.currency;
@@ -72,8 +73,14 @@ export default async function FinancePage({
       <DateRangeFilter from={range.fromInput} to={range.toInput} hidden={{ view }} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={c.stats.revenue} value={formatCurrency(summary.totalRevenue)} icon={TrendingUp} />
-        <StatCard label={c.stats.expenses} value={formatCurrency(summary.totalExpenses)} icon={TrendingDown} tone="red" />
+        <StatCard label={c.stats.revenue} value={formatCurrency(summary.totalRevenue)} icon={TrendingUp} href={`/sales?${rangeQuery}`} />
+        <StatCard
+          label={c.stats.expenses}
+          value={formatCurrency(summary.totalExpenses)}
+          icon={TrendingDown}
+          tone="red"
+          href={`/expenses?${rangeQuery}`}
+        />
         <StatCard
           label={summary.netProfit >= 0 ? c.stats.netProfit : c.stats.netLoss}
           value={formatCurrency(summary.netProfit)}
@@ -95,6 +102,7 @@ export default async function FinancePage({
           hint={c.stats.toCollectHint}
           icon={WalletCards}
           tone={outstanding > 0 ? "red" : "gray"}
+          href="/customers"
         />
       </div>
 

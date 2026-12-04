@@ -136,8 +136,8 @@ export default async function CropDetailPage({ params }: { params: Promise<{ id:
             {c.ofExpected(formatKg(harvested), formatKg(crop.expectedYieldKg))}
           </p>
         </div>
-        <StatCard label={c.sold} value={formatKg(profit?.soldKg ?? 0)} icon={HandCoins} tone="sky" />
-        <StatCard label={c.revenue} value={formatCurrency(profit?.revenue ?? 0)} icon={TrendingUp} tone="gold" />
+        <StatCard label={c.sold} value={formatKg(profit?.soldKg ?? 0)} icon={HandCoins} tone="sky" href={`/sales?cropId=${crop.id}`} />
+        <StatCard label={c.revenue} value={formatCurrency(profit?.revenue ?? 0)} icon={TrendingUp} tone="gold" href={`/sales?cropId=${crop.id}`} />
         <StatCard
           label={(profit?.profit ?? 0) >= 0 ? c.netProfit : c.netLoss}
           value={formatCurrency(profit?.profit ?? 0)}

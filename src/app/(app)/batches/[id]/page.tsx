@@ -98,6 +98,7 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
           value={tot.crops}
           hint={c.cropsHint(batch.repeated.length, batch.single.length)}
           icon={Layers}
+          href={`/crops?batch=${batch.id}`}
         />
         <StatCard
           label={c.harvested}

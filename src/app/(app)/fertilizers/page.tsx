@@ -7,7 +7,8 @@ import { StatCard } from "@/components/stat-card";
 import { StockBadge } from "@/components/stock-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyRow, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
-import { getStockStatus, stockRowClass } from "@/lib/stock";
+import { getStockStatus, matchesStockFilter, parseStockFilter, stockRowClass } from "@/lib/stock";
+import { ActiveFilter } from "@/components/active-filter";
 import { getT } from "@/i18n/server";
 import { fertilizerFormSuggestions } from "@/lib/suggestions";
 import { FertilizerForm } from "./fertilizer-forms";
@@ -16,7 +17,8 @@ export async function generateMetadata() {
   return { title: (await getT()).fertilizers.shortTitle };
 }
 
-export default async function FertilizersPage() {
+export default async function FertilizersPage({ searchParams }: { searchParams: Promise<{ stock?: string }> }) {
+  const stock = parseStockFilter((await searchParams).stock);
   const t = await getT();
   const c = t.fertilizers;
   const { date: formatDate, number: formatNumber } = t.fmt;
@@ -32,6 +34,7 @@ export default async function FertilizersPage() {
 
   const low = fertilizers.filter((f) => getStockStatus(f.currentStock, f.reorderLevel) === "LOW");
   const out = fertilizers.filter((f) => getStockStatus(f.currentStock, f.reorderLevel) === "OUT");
+  const shown = fertilizers.filter((f) => matchesStockFilter(getStockStatus(f.currentStock, f.reorderLevel), stock));
 
   return (
     <>
@@ -41,10 +44,19 @@ export default async function FertilizersPage() {
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label={c.stats.types} value={fertilizers.length} icon={FlaskConical} />
-        <StatCard label={c.stats.low} value={low.length} icon={AlertTriangle} tone="amber" hint={c.stats.lowHint} />
-        <StatCard label={c.stats.out} value={out.length} icon={PackageX} tone="red" />
+        <StatCard label={c.stats.types} value={fertilizers.length} icon={FlaskConical} href="/fertilizers" active={!stock} />
+        <StatCard
+          label={c.stats.low}
+          value={low.length}
+          icon={AlertTriangle}
+          tone="amber"
+          hint={c.stats.lowHint}
+          href="/fertilizers?stock=low"
+          active={stock === "low"}
+        />
+        <StatCard label={c.stats.out} value={out.length} icon={PackageX} tone="red" href="/fertilizers?stock=out" active={stock === "out"} />
       </div>
+      {stock && <ActiveFilter label={t.filter.stock[stock]} clearHref="/fertilizers" />}
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
@@ -64,8 +76,8 @@ export default async function FertilizersPage() {
                 </tr>
               </THead>
               <TBody>
-                {fertilizers.length === 0 && <EmptyRow colSpan={6} message={c.empty} />}
-                {fertilizers.map((f) => (
+                {shown.length === 0 && <EmptyRow colSpan={6} message={stock ? undefined : c.empty} />}
+                {shown.map((f) => (
                   <TR key={f.id} className={stockRowClass(getStockStatus(f.currentStock, f.reorderLevel))}>
                     <TD>
                       <Link href={`/fertilizers/${f.id}`} className="font-medium text-green-700 hover:underline">
